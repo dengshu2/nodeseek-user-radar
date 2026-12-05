@@ -212,19 +212,6 @@ function formatCompactNum(n: number): string {
   return String(n);
 }
 
-function formatTradeLine(l2: RssUserRecord): string {
-  const t180 = Number(l2.t180 || 0);
-  const s180 = Number(l2.s180 || 0);
-  const b180 = Number(l2.b180 || 0);
-  const a180 = Number(l2.a180 || 0);
-  const pct = a180 ? Math.round((t180 / a180) * 100) : 0;
-  if (t180 === 0) return `近 180 天交易帖 0`;
-  if (s180 === 0 && b180 === 0) {
-    return `近 180 天交易帖 ${t180}（占同期 ${pct}%）`;
-  }
-  return `近 180 天交易帖 ${t180}（出 ${s180} / 收 ${b180}，占同期 ${pct}%）`;
-}
-
 function tradeDirText(dir?: 'sell' | 'buy' | 'both'): string {
   if (dir === 'sell') return '·偏出';
   if (dir === 'buy') return '·偏收';
@@ -336,59 +323,71 @@ function openDetailPopover(
   }
 
   if (l2) {
-    const tp = Number(l2.tp || 0);
     const am = Number(l2.am || 0);
     const rv = Number(l2.rv || 0);
     const tc = Number(l2.tc || 0);
     const gw = Number(l2.gw || 0);
-    const gap = Number(l2.gap || 0);
-    const p30 = Number(l2.p30 || 0);
-    const rssLines: string[] = [
-      `<div><strong>公开 RSS 归档（2026-02-05 起）</strong></div>`,
-      `<div>归档公开帖 ${tp} · 活跃 ${am} 个月 · 测评 ${rv} / 技术 ${tc} / 福利 ${gw}</div>`,
-      `<div>${formatTradeLine(l2)}</div>`,
-    ];
-    if (gap >= 90 && p30 > 0) {
-      rssLines.push(
-        `<div style="opacity:.78;">近 30 天发帖前静默 ${gap} 天，近 30 天新增 ${p30} 帖（不含权限帖与回帖）</div>`
-      );
+    const t180 = Number(l2.t180 || 0);
+    const a180 = Number(l2.a180 || 0);
+    const pct180 = a180 ? Math.round((t180 / a180) * 100) : 0;
+
+    const summaryParts: string[] = [];
+    if (am > 0) summaryParts.push(`跨 ${am} 个月有公开主题帖`);
+    if (t180 > 0) summaryParts.push(`近半年发过 ${t180} 篇交易帖（占同期 ${pct180}%）`);
+
+    const contribParts: string[] = [];
+    if (rv > 0) contribParts.push(`测评 ${rv} 篇`);
+    if (tc > 0) contribParts.push(`技术 ${tc} 篇`);
+    if (gw > 0) contribParts.push(`福利 ${gw} 篇`);
+    if (contribParts.length > 0) {
+      summaryParts.push(`内容贡献：${contribParts.join(' · ')}`);
     }
+
+    const rssLines: string[] = [`<div><strong>近期公开动态</strong></div>`];
+    if (summaryParts.length > 0) {
+      for (const line of summaryParts) {
+        rssLines.push(`<div>· ${line}</div>`);
+      }
+    } else {
+      rssLines.push(`<div style="opacity:.78;">近期公开主题帖较少（以日常浏览或回帖为主）</div>`);
+    }
+
     if (!l1?.isAdmin && l2.exp && l2.exp.length > 0) {
       const links = l2.exp
         .map(
           (item) =>
-            `<div>• <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
+            `<div>· <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
         )
         .join('');
       rssLines.push(
-        `<div style="margin-top:4px;"><strong>曝光板提及（含纠纷/澄清/误提及，请自行核实）：</strong>${links}</div>`
+        `<div style="margin-top:6px;"><strong>曝光板提及（含纠纷/澄清/误提及，请核实）：</strong>${links}</div>`
       );
     }
     if (l2.rr && l2.rr.length > 0) {
       const links = l2.rr
         .map(
           (item) =>
-            `<div>• <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
+            `<div>· <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
         )
         .join('');
-      rssLines.push(`<div style="margin-top:4px;"><strong>近 30 天公开测评：</strong>${links}</div>`);
+      rssLines.push(`<div style="margin-top:6px;"><strong>近 30 天公开测评：</strong>${links}</div>`);
     }
     sections.push(`<div class="nsr-popover-sec">${rssLines.join('')}</div>`);
   } else {
     sections.push(
-      `<div class="nsr-popover-sec">暂无公开 RSS 主题帖归档（可能为纯本地模式，或该用户主要以回帖为主）。</div>`
+      `<div class="nsr-popover-sec" style="opacity:.78;">暂无近期公开主题帖记录（可能为纯本地模式，或平时以回帖为主）。</div>`
     );
   }
 
   pop.innerHTML = `
     <div class="nsr-popover-head">
-      <span>${escapeHtml(username)} · 统计详情</span>
+      <span>${escapeHtml(username)} · 公开资料</span>
       <span class="nsr-popover-close" title="关闭">✕</span>
     </div>
     ${pillsHtml}
     ${sections.join('')}
     <div class="nsr-popover-note">
-      * L2 仅统计 2026-02-05 起进入公开 RSS 的主题帖（不含权限/私有帖及回帖），仅供浏览参考，不构成任何信用担保或负面定性。
+      * 仅统计近阶段公开主题帖（不含回帖与权限帖），仅供浏览参考，不构成信用担保或负面定性。
     </div>
   `;
 

@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.3.0
+// @version      0.3.1
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -568,18 +568,6 @@
     if (n >= 1e3) return `${(n / 1e3).toFixed(1)}k`;
     return String(n);
   }
-  function formatTradeLine(l2) {
-    const t180 = Number(l2.t180 || 0);
-    const s180 = Number(l2.s180 || 0);
-    const b180 = Number(l2.b180 || 0);
-    const a180 = Number(l2.a180 || 0);
-    const pct = a180 ? Math.round(t180 / a180 * 100) : 0;
-    if (t180 === 0) return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 0`;
-    if (s180 === 0 && b180 === 0) {
-      return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 ${t180}\uFF08\u5360\u540C\u671F ${pct}%\uFF09`;
-    }
-    return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 ${t180}\uFF08\u51FA ${s180} / \u6536 ${b180}\uFF0C\u5360\u540C\u671F ${pct}%\uFF09`;
-  }
   function tradeDirText(dir) {
     if (dir === "sell") return "\xB7\u504F\u51FA";
     if (dir === "buy") return "\xB7\u504F\u6536";
@@ -654,52 +642,60 @@
     `);
     }
     if (l2) {
-      const tp = Number(l2.tp || 0);
       const am = Number(l2.am || 0);
       const rv = Number(l2.rv || 0);
       const tc = Number(l2.tc || 0);
       const gw = Number(l2.gw || 0);
-      const gap = Number(l2.gap || 0);
-      const p30 = Number(l2.p30 || 0);
-      const rssLines = [
-        `<div><strong>\u516C\u5F00 RSS \u5F52\u6863\uFF082026-02-05 \u8D77\uFF09</strong></div>`,
-        `<div>\u5F52\u6863\u516C\u5F00\u5E16 ${tp} \xB7 \u6D3B\u8DC3 ${am} \u4E2A\u6708 \xB7 \u6D4B\u8BC4 ${rv} / \u6280\u672F ${tc} / \u798F\u5229 ${gw}</div>`,
-        `<div>${formatTradeLine(l2)}</div>`
-      ];
-      if (gap >= 90 && p30 > 0) {
-        rssLines.push(
-          `<div style="opacity:.78;">\u8FD1 30 \u5929\u53D1\u5E16\u524D\u9759\u9ED8 ${gap} \u5929\uFF0C\u8FD1 30 \u5929\u65B0\u589E ${p30} \u5E16\uFF08\u4E0D\u542B\u6743\u9650\u5E16\u4E0E\u56DE\u5E16\uFF09</div>`
-        );
+      const t180 = Number(l2.t180 || 0);
+      const a180 = Number(l2.a180 || 0);
+      const pct180 = a180 ? Math.round(t180 / a180 * 100) : 0;
+      const summaryParts = [];
+      if (am > 0) summaryParts.push(`\u8DE8 ${am} \u4E2A\u6708\u6709\u516C\u5F00\u4E3B\u9898\u5E16`);
+      if (t180 > 0) summaryParts.push(`\u8FD1\u534A\u5E74\u53D1\u8FC7 ${t180} \u7BC7\u4EA4\u6613\u5E16\uFF08\u5360\u540C\u671F ${pct180}%\uFF09`);
+      const contribParts = [];
+      if (rv > 0) contribParts.push(`\u6D4B\u8BC4 ${rv} \u7BC7`);
+      if (tc > 0) contribParts.push(`\u6280\u672F ${tc} \u7BC7`);
+      if (gw > 0) contribParts.push(`\u798F\u5229 ${gw} \u7BC7`);
+      if (contribParts.length > 0) {
+        summaryParts.push(`\u5185\u5BB9\u8D21\u732E\uFF1A${contribParts.join(" \xB7 ")}`);
+      }
+      const rssLines = [`<div><strong>\u8FD1\u671F\u516C\u5F00\u52A8\u6001</strong></div>`];
+      if (summaryParts.length > 0) {
+        for (const line of summaryParts) {
+          rssLines.push(`<div>\xB7 ${line}</div>`);
+        }
+      } else {
+        rssLines.push(`<div style="opacity:.78;">\u8FD1\u671F\u516C\u5F00\u4E3B\u9898\u5E16\u8F83\u5C11\uFF08\u4EE5\u65E5\u5E38\u6D4F\u89C8\u6216\u56DE\u5E16\u4E3A\u4E3B\uFF09</div>`);
       }
       if (!l1?.isAdmin && l2.exp && l2.exp.length > 0) {
         const links = l2.exp.map(
-          (item) => `<div>\u2022 <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
+          (item) => `<div>\xB7 <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
         ).join("");
         rssLines.push(
-          `<div style="margin-top:4px;"><strong>\u66DD\u5149\u677F\u63D0\u53CA\uFF08\u542B\u7EA0\u7EB7/\u6F84\u6E05/\u8BEF\u63D0\u53CA\uFF0C\u8BF7\u81EA\u884C\u6838\u5B9E\uFF09\uFF1A</strong>${links}</div>`
+          `<div style="margin-top:6px;"><strong>\u66DD\u5149\u677F\u63D0\u53CA\uFF08\u542B\u7EA0\u7EB7/\u6F84\u6E05/\u8BEF\u63D0\u53CA\uFF0C\u8BF7\u6838\u5B9E\uFF09\uFF1A</strong>${links}</div>`
         );
       }
       if (l2.rr && l2.rr.length > 0) {
         const links = l2.rr.map(
-          (item) => `<div>\u2022 <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
+          (item) => `<div>\xB7 <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
         ).join("");
-        rssLines.push(`<div style="margin-top:4px;"><strong>\u8FD1 30 \u5929\u516C\u5F00\u6D4B\u8BC4\uFF1A</strong>${links}</div>`);
+        rssLines.push(`<div style="margin-top:6px;"><strong>\u8FD1 30 \u5929\u516C\u5F00\u6D4B\u8BC4\uFF1A</strong>${links}</div>`);
       }
       sections.push(`<div class="nsr-popover-sec">${rssLines.join("")}</div>`);
     } else {
       sections.push(
-        `<div class="nsr-popover-sec">\u6682\u65E0\u516C\u5F00 RSS \u4E3B\u9898\u5E16\u5F52\u6863\uFF08\u53EF\u80FD\u4E3A\u7EAF\u672C\u5730\u6A21\u5F0F\uFF0C\u6216\u8BE5\u7528\u6237\u4E3B\u8981\u4EE5\u56DE\u5E16\u4E3A\u4E3B\uFF09\u3002</div>`
+        `<div class="nsr-popover-sec" style="opacity:.78;">\u6682\u65E0\u8FD1\u671F\u516C\u5F00\u4E3B\u9898\u5E16\u8BB0\u5F55\uFF08\u53EF\u80FD\u4E3A\u7EAF\u672C\u5730\u6A21\u5F0F\uFF0C\u6216\u5E73\u65F6\u4EE5\u56DE\u5E16\u4E3A\u4E3B\uFF09\u3002</div>`
       );
     }
     pop.innerHTML = `
     <div class="nsr-popover-head">
-      <span>${escapeHtml(username)} \xB7 \u7EDF\u8BA1\u8BE6\u60C5</span>
+      <span>${escapeHtml(username)} \xB7 \u516C\u5F00\u8D44\u6599</span>
       <span class="nsr-popover-close" title="\u5173\u95ED">\u2715</span>
     </div>
     ${pillsHtml}
     ${sections.join("")}
     <div class="nsr-popover-note">
-      * L2 \u4EC5\u7EDF\u8BA1 2026-02-05 \u8D77\u8FDB\u5165\u516C\u5F00 RSS \u7684\u4E3B\u9898\u5E16\uFF08\u4E0D\u542B\u6743\u9650/\u79C1\u6709\u5E16\u53CA\u56DE\u5E16\uFF09\uFF0C\u4EC5\u4F9B\u6D4F\u89C8\u53C2\u8003\uFF0C\u4E0D\u6784\u6210\u4EFB\u4F55\u4FE1\u7528\u62C5\u4FDD\u6216\u8D1F\u9762\u5B9A\u6027\u3002
+      * \u4EC5\u7EDF\u8BA1\u8FD1\u9636\u6BB5\u516C\u5F00\u4E3B\u9898\u5E16\uFF08\u4E0D\u542B\u56DE\u5E16\u4E0E\u6743\u9650\u5E16\uFF09\uFF0C\u4EC5\u4F9B\u6D4F\u89C8\u53C2\u8003\uFF0C\u4E0D\u6784\u6210\u4FE1\u7528\u62C5\u4FDD\u6216\u8D1F\u9762\u5B9A\u6027\u3002
     </div>
   `;
     pop.querySelector(".nsr-popover-close")?.addEventListener("click", closePopover);
@@ -907,33 +903,9 @@
   });
   mo.observe(document.body, { childList: true, subtree: true });
   GM_registerMenuCommand(
-    `\u8FD0\u884C\u6A21\u5F0F\uFF1A\u5F53\u524D${config.enableRssEnrichment ? "\u53CC\u8F68(\u672C\u5730+\u516C\u5F00RSS)" : "\u7EAF\u672C\u5730\u6A21\u5F0F"}`,
+    `\u8FD0\u884C\u6A21\u5F0F\uFF1A\u5F53\u524D${config.enableRssEnrichment ? "\u53CC\u8F68\uFF08\u672C\u5730+\u516C\u5F00\u5F52\u6863\uFF09" : "\u7EAF\u672C\u5730\u6A21\u5F0F"}`,
     () => {
       GM_setValue("cfg_enable_rss", !config.enableRssEnrichment);
-      location.reload();
-    }
-  );
-  GM_registerMenuCommand("\u8BBE\u7F6E\u516C\u5F00 RSS \u9759\u6001\u6570\u636E\u6E90\u5730\u5740", () => {
-    const next = window.prompt(
-      "\u8BF7\u8F93\u5165\u9759\u6001\u6570\u636E\u76EE\u5F55 URL\uFF08\u9ED8\u8BA4 https://radar.dengshu.ovh/data\uFF09\uFF1A",
-      config.dataBaseUrl
-    );
-    if (next !== null) {
-      GM_setValue("cfg_data_base_url", next.trim());
-      location.reload();
-    }
-  });
-  GM_registerMenuCommand(
-    `\u68C0\u6D4B\u8303\u56F4\uFF1A\u5F53\u524D${config.opOnly ? "\u4EC5\u697C\u4E3B" : "\u697C\u4E3B+\u8BC4\u8BBA\u533A"}`,
-    () => {
-      GM_setValue("cfg_op_only", !config.opOnly);
-      location.reload();
-    }
-  );
-  GM_registerMenuCommand(
-    `\u7528\u6237\u540D\u65C1\u7CBE\u7B80\u8D44\u6599\uFF1A\u5F53\u524D${config.showTopStatsLine ? "\u663E\u793A" : "\u9690\u85CF"}`,
-    () => {
-      GM_setValue("cfg_show_top_stats", !config.showTopStatsLine);
       location.reload();
     }
   );

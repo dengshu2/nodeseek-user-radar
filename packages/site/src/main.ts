@@ -69,7 +69,6 @@ function escapeHtml(text: string): string {
 
 async function loadMeta(): Promise<void> {
   const strip = document.getElementById('stats-strip')!;
-  const footnote = document.getElementById('stats-footnote')!;
   try {
     const res = await fetch('./data/meta.json');
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -78,10 +77,8 @@ async function loadMeta(): Promise<void> {
     const items = [
       { label: '归档公开帖', value: meta.total_posts.toLocaleString() },
       { label: '覆盖作者', value: meta.total_authors.toLocaleString() },
-      { label: '归档范围', value: `${meta.archive_start} ~ ${meta.archive_end.slice(5, 10)}` },
       { label: '交易高频', value: (meta.tag_counts.high_freq_trade ?? 0).toLocaleString() },
-      { label: '测评/技术', value: (meta.tag_counts.content_creator ?? 0).toLocaleString() },
-      { label: '静态分片', value: `${meta.shard_count} 片` },
+      { label: '自动更新', value: '每 4 小时' },
     ];
 
     strip.innerHTML = items
@@ -90,8 +87,6 @@ async function loadMeta(): Promise<void> {
           `<span class="stat-pill"><span>${escapeHtml(it.label)}</span><strong>${escapeHtml(it.value)}</strong></span>`
       )
       .join('');
-
-    footnote.textContent = `${meta.is_demo ? '[演示快照] ' : ''}公开 RSS 主题帖归档（不含权限/私有帖与回帖） · 最近同步：${meta.generated_at}`;
   } catch {
     strip.innerHTML =
       '<span class="muted">统计数据暂时不可用，请稍后刷新重试</span>';
@@ -157,38 +152,31 @@ form.addEventListener('submit', async (ev) => {
             .join('')}</div>`
         : '';
 
-    const tp = Number(rec.tp || 0);
     const am = Number(rec.am || 0);
     const tc = Number(rec.tc || 0);
     const rv = Number(rec.rv || 0);
     const gw = Number(rec.gw || 0);
     const t180 = Number(rec.t180 || 0);
-    const s180 = Number(rec.s180 || 0);
-    const b180 = Number(rec.b180 || 0);
     const a180 = Number(rec.a180 || 0);
-    const p30 = Number(rec.p30 || 0);
-    const tr30 = Number(rec.tr30 || 0);
-    const gap = Number(rec.gap || 0);
-
     const pct180 = a180 ? Math.round((t180 / a180) * 100) : 0;
-    const tradeDetail =
-      t180 === 0
-        ? `近 180 天交易帖：<strong>0</strong>`
-        : s180 === 0 && b180 === 0
-          ? `近 180 天交易帖：<strong>${t180}</strong>（占同期 ${pct180}%）`
-          : `近 180 天交易帖：<strong>${t180}</strong>（出 ${s180} / 收 ${b180}，占同期 ${pct180}%）`;
-    const gapDetail =
-      gap >= 90 && p30 > 0 ? ` ｜ 近 30 天发帖前静默：<strong>${gap} 天</strong>` : '';
+
+    const lines: string[] = [];
+    if (am > 0) lines.push(`<div>· 跨 <strong>${am}</strong> 个月有公开主题帖</div>`);
+    if (t180 > 0) lines.push(`<div>· 近半年发过 <strong>${t180}</strong> 篇交易帖（占同期 ${pct180}%）</div>`);
+    const contrib: string[] = [];
+    if (rv > 0) contrib.push(`测评 ${rv} 篇`);
+    if (tc > 0) contrib.push(`技术 ${tc} 篇`);
+    if (gw > 0) contrib.push(`福利 ${gw} 篇`);
+    if (contrib.length > 0) lines.push(`<div>· 内容贡献：${contrib.join(' · ')}</div>`);
+    if (lines.length === 0) lines.push(`<div class="muted">近期公开主题帖较少（以日常浏览或回帖为主）</div>`);
 
     resultBox.innerHTML = `
-      <div style="font-size:15px;font-weight:700;margin-bottom:6px;">${escapeHtml(rec.u)} <span class="muted" style="font-weight:400;">(分片 ${shardId})</span></div>
+      <div style="font-size:15px;font-weight:700;margin-bottom:6px;">${escapeHtml(rec.u)}</div>
       <div style="margin-bottom:8px;">${tagHtml}</div>
-      <div>归档公开帖（2026-02-05 起）：<strong>${tp}</strong> ｜ 活跃跨度：<strong>${am} 个月</strong> ｜ 技术 ${tc} / 测评 ${rv} / 福利 ${gw}</div>
-      <div>${tradeDetail}</div>
-      <div>近 30 天公开帖：<strong>${p30}</strong>（交易 ${tr30}）${gapDetail}</div>
+      ${lines.join('')}
       ${reviewHtml}
       ${exposeHtml}
-      <div class="muted" style="margin-top:8px;">* 仅统计 2026-02-05 起进入公开 RSS 的主题帖（不含等级权限帖、私有帖与回帖），因此可能少于主页总发帖数，仅供参考。</div>
+      <div class="muted" style="margin-top:8px;font-size:12px;">* 仅统计近阶段公开主题帖（不含回帖与权限帖），仅供浏览参考。</div>
     `;
   } catch {
     resultBox.innerHTML = `无法读取静态分片 <code>${shardId}.json</code>（若为本地开发环境，请先运行 <code>npm run pipeline:export</code> 生成分片数据）。`;

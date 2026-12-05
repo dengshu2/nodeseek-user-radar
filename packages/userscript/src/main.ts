@@ -144,33 +144,9 @@ const mo = new MutationObserver(() => {
 mo.observe(document.body, { childList: true, subtree: true });
 
 GM_registerMenuCommand(
-  `运行模式：当前${config.enableRssEnrichment ? '双轨(本地+公开RSS)' : '纯本地模式'}`,
+  `运行模式：当前${config.enableRssEnrichment ? '双轨（本地+公开归档）' : '纯本地模式'}`,
   () => {
     GM_setValue('cfg_enable_rss', !config.enableRssEnrichment);
-    location.reload();
-  }
-);
-GM_registerMenuCommand('设置公开 RSS 静态数据源地址', () => {
-  const next = window.prompt(
-    '请输入静态数据目录 URL（默认 https://radar.dengshu.ovh/data）：',
-    config.dataBaseUrl
-  );
-  if (next !== null) {
-    GM_setValue('cfg_data_base_url', next.trim());
-    location.reload();
-  }
-});
-GM_registerMenuCommand(
-  `检测范围：当前${config.opOnly ? '仅楼主' : '楼主+评论区'}`,
-  () => {
-    GM_setValue('cfg_op_only', !config.opOnly);
-    location.reload();
-  }
-);
-GM_registerMenuCommand(
-  `用户名旁精简资料：当前${config.showTopStatsLine ? '显示' : '隐藏'}`,
-  () => {
-    GM_setValue('cfg_show_top_stats', !config.showTopStatsLine);
     location.reload();
   }
 );
