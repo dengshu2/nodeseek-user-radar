@@ -14,8 +14,8 @@ const config: RadarConfig = {
   enableRssEnrichment: GM_getValue<boolean>('cfg_enable_rss', true),
   opOnly: false,
   showTopStatsLine: true,
-  requestIntervalMs: 0, // 改由 3 并发批次间节流控制，首屏前 3 楼 0ms 并发直出
-  cacheTtlMs: 12 * 60 * 60 * 1000,
+  requestIntervalMs: 0, // 楼主优先直出；评论区由视口懒加载 + 2 并发 450ms 批次节流控制
+  cacheTtlMs: 24 * 60 * 60 * 1000,
 };
 
 injectStyles();
@@ -31,10 +31,58 @@ interface AuthorEntry {
   username: string;
 }
 
-const BATCH_SIZE = 3;
-const BATCH_DELAY_MS = 180;
+const BATCH_SIZE = 2;
+const BATCH_DELAY_MS = 450;
 let isBatchRunning = false;
 const pendingQueue: AuthorEntry[] = [];
+const observedEntries = new WeakMap<Element, AuthorEntry>();
+
+const commentObserver: IntersectionObserver | null =
+  typeof IntersectionObserver !== 'undefined'
+    ? new IntersectionObserver(
+        (items) => {
+          let added = false;
+          for (const item of items) {
+            if (!item.isIntersecting) continue;
+            const entry = observedEntries.get(item.target);
+            commentObserver?.unobserve(item.target);
+            if (!entry) continue;
+            observedEntries.delete(item.target);
+
+            // 再次检查缓存（可能同 uid 已在前序楼层拉取完成）
+            const cachedL1 = client.getL1Cached(entry.uid);
+            const cachedL2 = client.getL2Cached(entry.username);
+            if (cachedL1 && cachedL2 !== undefined) {
+              renderEntry(entry, analyzeL1(cachedL1), cachedL2);
+              continue;
+            }
+            if (cachedL1) {
+              const l1Analysis = analyzeL1(cachedL1);
+              void client.fetchL2(entry.username).then((l2Rec) => {
+                renderEntry(entry, l1Analysis, l2Rec);
+              });
+              continue;
+            }
+
+            pendingQueue.push(entry);
+            added = true;
+          }
+          if (added) {
+            void drainQueue();
+          }
+        },
+        { rootMargin: '250px 0px' }
+      )
+    : null;
+
+function enqueueEntry(entry: AuthorEntry, highPriority = false): void {
+  if (highPriority) {
+    pendingQueue.unshift(entry);
+  } else {
+    pendingQueue.push(entry);
+  }
+  void drainQueue();
+}
 
 function renderEntry(entry: AuthorEntry, l1: L1Analysis | null, l2: RssUserRecord | null): void {
   renderInlineBadges(entry.linkEl, entry.username, l1, l2, postCtx, config.showTopStatsLine);
@@ -120,12 +168,13 @@ function scanAuthors(): void {
       continue;
     }
 
-    // 2. 未命中的按 DOM 顺序入队，3 并发分批极速拉取
-    pendingQueue.push(entry);
-  }
-
-  if (pendingQueue.length > 0) {
-    void drainQueue();
+    // 2. 楼主 0ms 优先直出；评论区交由视口懒加载（提前 250px 预加载），大幅降低站内 API 请求量
+    if (!entry.isComment || !commentObserver) {
+      enqueueEntry(entry, !entry.isComment);
+    } else {
+      observedEntries.set(entry.metaInfo, entry);
+      commentObserver.observe(entry.metaInfo);
+    }
   }
 }
 

@@ -13,6 +13,8 @@ declare function GM_xmlhttpRequest(details: {
 }): void;
 
 const L1_CACHE_KEY = 'ns_radar_l1_cache_v1';
+const L1_BACKOFF_KEY = 'ns_radar_l1_backoff_until_v1';
+const DEFAULT_BACKOFF_MS = 90 * 1000;
 
 interface CacheEntry<T> {
   ts: number;
@@ -96,8 +98,32 @@ export class RadarDataClient {
   private l1BackoffUntil = 0;
   private l1Waiters: Array<() => void> = [];
   private l1Active = 0;
-  private readonly l1MaxConcurrency = 3;
+  private readonly l1MaxConcurrency = 2;
   private nextSlotAt = 0;
+
+  private getBackoffUntil(): number {
+    try {
+      const stored = Number(GM_getValue<number>(L1_BACKOFF_KEY, 0) || 0);
+      if (stored > this.l1BackoffUntil) {
+        this.l1BackoffUntil = stored;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return this.l1BackoffUntil;
+  }
+
+  private triggerBackoff(pauseMs: number): void {
+    const until = Date.now() + pauseMs;
+    if (until > this.l1BackoffUntil) {
+      this.l1BackoffUntil = until;
+      try {
+        GM_setValue(L1_BACKOFF_KEY, until);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }
 
   // L2 静态分片按 shardId ('00'..'ff') 内存 + sessionStorage 30 分钟缓存（刷新 0ms 直出）
   private shardCache = new Map<string, Record<string, RssUserRecord> | null>();
@@ -155,6 +181,22 @@ export class RadarDataClient {
   clearCache(): void {
     this.l1Cache.clear();
     this.shardCache.clear();
+    this.l1BackoffUntil = 0;
+    try {
+      GM_setValue(L1_BACKOFF_KEY, 0);
+    } catch {
+      // ignore
+    }
+    try {
+      const toRemove: string[] = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith('nsr_l2_')) toRemove.push(k);
+      }
+      for (const k of toRemove) sessionStorage.removeItem(k);
+    } catch {
+      // ignore
+    }
   }
 
   getL1Cached(uid: string): L1UserInfo | null {
@@ -178,7 +220,7 @@ export class RadarDataClient {
     const cached = this.l1Cache.get(uid);
     if (cached) return Promise.resolve(cached);
     const now = Date.now();
-    if (now < this.l1BackoffUntil) return Promise.resolve(null);
+    if (now < this.getBackoffUntil()) return Promise.resolve(null);
     const failedUntil = this.l1FailedUntil.get(uid) || 0;
     if (now < failedUntil) return Promise.resolve(null);
     const existing = this.l1Inflight.get(uid);
@@ -186,23 +228,32 @@ export class RadarDataClient {
 
     const task = (async (): Promise<L1UserInfo | null> => {
       await this.acquireL1Slot();
-      if (Date.now() < this.l1BackoffUntil) return null;
       try {
+        if (Date.now() < this.getBackoffUntil()) return null;
         const resp = await fetch(`/api/account/getInfo/${encodeURIComponent(uid)}`, {
           method: 'GET',
           credentials: 'same-origin',
           headers: { Accept: 'application/json' },
         });
         if (resp.status === 429 || resp.status === 403) {
-          // 触发站内限流/风控时全局退避 30 秒，避免持续打接口
+          // 触发站内限流/CF 风控时跨标签页全局冷静至少 90 秒，避免继续顶盾打接口
           const retryAfter = Number(resp.headers.get('Retry-After') || 0);
-          const pauseMs = retryAfter > 0 ? Math.min(120000, retryAfter * 1000) : 30000;
-          this.l1BackoffUntil = Date.now() + pauseMs;
+          const pauseMs =
+            retryAfter > 0
+              ? Math.min(180000, Math.max(DEFAULT_BACKOFF_MS, retryAfter * 1000))
+              : DEFAULT_BACKOFF_MS;
+          this.triggerBackoff(pauseMs);
           this.l1FailedUntil.set(uid, Date.now() + 5 * 60 * 1000);
           return null;
         }
         if (!resp.ok) {
           this.l1FailedUntil.set(uid, Date.now() + 5 * 60 * 1000);
+          return null;
+        }
+        const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+        if (!contentType.includes('application/json')) {
+          // 返回非 JSON（如 Cloudflare HTML 质询页）视为触发风控，立即全局退避
+          this.triggerBackoff(DEFAULT_BACKOFF_MS);
           return null;
         }
         const json = await resp.json();

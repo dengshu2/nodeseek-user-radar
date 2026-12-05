@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.3.8
+// @version      0.3.9
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -139,6 +139,8 @@
 
   // src/l2-client.ts
   var L1_CACHE_KEY = "ns_radar_l1_cache_v1";
+  var L1_BACKOFF_KEY = "ns_radar_l1_backoff_until_v1";
+  var DEFAULT_BACKOFF_MS = 90 * 1e3;
   var LocalL1Cache = class {
     constructor(ttlMs) {
       this.ttlMs = ttlMs;
@@ -212,8 +214,28 @@
     l1BackoffUntil = 0;
     l1Waiters = [];
     l1Active = 0;
-    l1MaxConcurrency = 3;
+    l1MaxConcurrency = 2;
     nextSlotAt = 0;
+    getBackoffUntil() {
+      try {
+        const stored = Number(GM_getValue(L1_BACKOFF_KEY, 0) || 0);
+        if (stored > this.l1BackoffUntil) {
+          this.l1BackoffUntil = stored;
+        }
+      } catch {
+      }
+      return this.l1BackoffUntil;
+    }
+    triggerBackoff(pauseMs) {
+      const until = Date.now() + pauseMs;
+      if (until > this.l1BackoffUntil) {
+        this.l1BackoffUntil = until;
+        try {
+          GM_setValue(L1_BACKOFF_KEY, until);
+        } catch {
+        }
+      }
+    }
     // L2 静态分片按 shardId ('00'..'ff') 内存 + sessionStorage 30 分钟缓存（刷新 0ms 直出）
     shardCache = /* @__PURE__ */ new Map();
     shardInflight = /* @__PURE__ */ new Map();
@@ -259,6 +281,20 @@
     clearCache() {
       this.l1Cache.clear();
       this.shardCache.clear();
+      this.l1BackoffUntil = 0;
+      try {
+        GM_setValue(L1_BACKOFF_KEY, 0);
+      } catch {
+      }
+      try {
+        const toRemove = [];
+        for (let i = 0; i < sessionStorage.length; i++) {
+          const k = sessionStorage.key(i);
+          if (k && k.startsWith("nsr_l2_")) toRemove.push(k);
+        }
+        for (const k of toRemove) sessionStorage.removeItem(k);
+      } catch {
+      }
     }
     getL1Cached(uid) {
       return this.l1Cache.get(uid);
@@ -279,15 +315,15 @@
       const cached = this.l1Cache.get(uid);
       if (cached) return Promise.resolve(cached);
       const now = Date.now();
-      if (now < this.l1BackoffUntil) return Promise.resolve(null);
+      if (now < this.getBackoffUntil()) return Promise.resolve(null);
       const failedUntil = this.l1FailedUntil.get(uid) || 0;
       if (now < failedUntil) return Promise.resolve(null);
       const existing = this.l1Inflight.get(uid);
       if (existing) return existing;
       const task = (async () => {
         await this.acquireL1Slot();
-        if (Date.now() < this.l1BackoffUntil) return null;
         try {
+          if (Date.now() < this.getBackoffUntil()) return null;
           const resp = await fetch(`/api/account/getInfo/${encodeURIComponent(uid)}`, {
             method: "GET",
             credentials: "same-origin",
@@ -295,13 +331,18 @@
           });
           if (resp.status === 429 || resp.status === 403) {
             const retryAfter = Number(resp.headers.get("Retry-After") || 0);
-            const pauseMs = retryAfter > 0 ? Math.min(12e4, retryAfter * 1e3) : 3e4;
-            this.l1BackoffUntil = Date.now() + pauseMs;
+            const pauseMs = retryAfter > 0 ? Math.min(18e4, Math.max(DEFAULT_BACKOFF_MS, retryAfter * 1e3)) : DEFAULT_BACKOFF_MS;
+            this.triggerBackoff(pauseMs);
             this.l1FailedUntil.set(uid, Date.now() + 5 * 60 * 1e3);
             return null;
           }
           if (!resp.ok) {
             this.l1FailedUntil.set(uid, Date.now() + 5 * 60 * 1e3);
+            return null;
+          }
+          const contentType = (resp.headers.get("content-type") || "").toLowerCase();
+          if (!contentType.includes("application/json")) {
+            this.triggerBackoff(DEFAULT_BACKOFF_MS);
             return null;
           }
           const json = await resp.json();
@@ -787,16 +828,56 @@
     opOnly: false,
     showTopStatsLine: true,
     requestIntervalMs: 0,
-    // 改由 3 并发批次间节流控制，首屏前 3 楼 0ms 并发直出
-    cacheTtlMs: 12 * 60 * 60 * 1e3
+    // 楼主优先直出；评论区由视口懒加载 + 2 并发 450ms 批次节流控制
+    cacheTtlMs: 24 * 60 * 60 * 1e3
   };
   injectStyles();
   var client = new RadarDataClient(config);
   var postCtx = detectPostContext();
-  var BATCH_SIZE = 3;
-  var BATCH_DELAY_MS = 180;
+  var BATCH_SIZE = 2;
+  var BATCH_DELAY_MS = 450;
   var isBatchRunning = false;
   var pendingQueue = [];
+  var observedEntries = /* @__PURE__ */ new WeakMap();
+  var commentObserver = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(
+    (items) => {
+      let added = false;
+      for (const item of items) {
+        if (!item.isIntersecting) continue;
+        const entry = observedEntries.get(item.target);
+        commentObserver?.unobserve(item.target);
+        if (!entry) continue;
+        observedEntries.delete(item.target);
+        const cachedL1 = client.getL1Cached(entry.uid);
+        const cachedL2 = client.getL2Cached(entry.username);
+        if (cachedL1 && cachedL2 !== void 0) {
+          renderEntry(entry, analyzeL1(cachedL1), cachedL2);
+          continue;
+        }
+        if (cachedL1) {
+          const l1Analysis = analyzeL1(cachedL1);
+          void client.fetchL2(entry.username).then((l2Rec) => {
+            renderEntry(entry, l1Analysis, l2Rec);
+          });
+          continue;
+        }
+        pendingQueue.push(entry);
+        added = true;
+      }
+      if (added) {
+        void drainQueue();
+      }
+    },
+    { rootMargin: "250px 0px" }
+  ) : null;
+  function enqueueEntry(entry, highPriority = false) {
+    if (highPriority) {
+      pendingQueue.unshift(entry);
+    } else {
+      pendingQueue.push(entry);
+    }
+    void drainQueue();
+  }
   function renderEntry(entry, l1, l2) {
     renderInlineBadges(entry.linkEl, entry.username, l1, l2, postCtx, config.showTopStatsLine);
     if (!entry.isComment) {
@@ -867,10 +948,12 @@
         });
         continue;
       }
-      pendingQueue.push(entry);
-    }
-    if (pendingQueue.length > 0) {
-      void drainQueue();
+      if (!entry.isComment || !commentObserver) {
+        enqueueEntry(entry, !entry.isComment);
+      } else {
+        observedEntries.set(entry.metaInfo, entry);
+        commentObserver.observe(entry.metaInfo);
+      }
     }
   }
   var scanTimer = null;
