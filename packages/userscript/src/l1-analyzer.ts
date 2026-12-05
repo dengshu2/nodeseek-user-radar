@@ -1,17 +1,17 @@
 import type { L1Analysis, L1UserInfo, PostContext } from './types';
 
-// 仅针对短期快速升级账号（注册满 240 天的老号绝不触发成长较快/偏快）
-const VETERAN_EXEMPT_DAYS = 240;
+// 仅针对短期冲级账号（注册满 180 天老号自动豁免；Lv.2 不打标）
+const VETERAN_EXEMPT_DAYS = 180;
 
-const LEVEL_DAY_THRESHOLDS: Record<number, { high: number; medium: number }> = {
-  2: { high: 12, medium: 20 },
-  3: { high: 35, medium: 55 },
-  4: { high: 75, medium: 110 },
-  5: { high: 120, medium: 170 },
-  6: { high: 160, medium: 210 },
+const LEVEL_DAY_THRESHOLDS: Record<number, number> = {
+  3: 35,
+  4: 75,
+  5: 120,
+  6: 180,
 };
 
-const COIN_PER_DAY_THRESHOLDS = { high: 25, medium: 18 };
+const FAST_COIN_PER_DAY_WITH_LEVEL = 18;
+const FAST_COIN_PER_DAY_EXTREME = 25;
 const QUALITY_EXEMPT_EXTRA_PER_ACT = 2.0;
 
 export function analyzeL1(user: L1UserInfo): L1Analysis {
@@ -62,40 +62,23 @@ export function analyzeL1(user: L1UserInfo): L1Analysis {
     joinDays * 5;
   const extraCoins = Math.max(0, coin - estBaseCoins);
   const extraPerAct = totalAct > 0 ? extraCoins / totalAct : 0;
-  // 额外获赞鸡腿高，或粉丝数较高且星辰/发言比健康时视为社区高认可创作者
+
+  // 高额外获赞或高粉丝+星辰的社区内容创作者直接豁免
   const isHighQualityCreator =
     (totalAct >= 15 && extraPerAct >= QUALITY_EXEMPT_EXTRA_PER_ACT) ||
     (fans >= 25 && stardust >= 80 && dailyAct < 25);
 
   const reasons: string[] = [];
-  let severity: 'normal' | 'medium' | 'high' = 'normal';
+  let severity: 'normal' | 'fast' = 'normal';
 
-  if (!isAdmin && rank >= 2 && joinDays <= VETERAN_EXEMPT_DAYS) {
-    const th = LEVEL_DAY_THRESHOLDS[rank] || LEVEL_DAY_THRESHOLDS[6];
-    if (joinDays <= th.high && netCoinPerDay >= 16) {
-      severity = 'high';
+  if (!isAdmin && !isHighQualityCreator && rank >= 3 && joinDays <= VETERAN_EXEMPT_DAYS) {
+    const dayLimit = LEVEL_DAY_THRESHOLDS[rank] ?? VETERAN_EXEMPT_DAYS;
+    if (joinDays <= dayLimit && netCoinPerDay >= FAST_COIN_PER_DAY_WITH_LEVEL) {
+      severity = 'fast';
       reasons.push(`注册 ${joinDays} 天达 Lv.${rank}（日均净增 ${netCoinPerDay.toFixed(1)} 鸡腿）`);
-    } else if (joinDays <= th.medium && netCoinPerDay >= 13) {
-      severity = 'medium';
-      reasons.push(`注册 ${joinDays} 天达 Lv.${rank}（日均净增 ${netCoinPerDay.toFixed(1)} 鸡腿）`);
-    }
-
-    if (netCoinPerDay >= COIN_PER_DAY_THRESHOLDS.high) {
-      severity = 'high';
-      if (!reasons.length) reasons.push(`注册 ${joinDays} 天日均净增 ${netCoinPerDay.toFixed(1)} 鸡腿`);
-    } else if (netCoinPerDay >= COIN_PER_DAY_THRESHOLDS.medium && severity === 'normal') {
-      severity = 'medium';
+    } else if (netCoinPerDay >= FAST_COIN_PER_DAY_EXTREME) {
+      severity = 'fast';
       reasons.push(`注册 ${joinDays} 天日均净增 ${netCoinPerDay.toFixed(1)} 鸡腿`);
-    }
-
-    if (dailyAct >= 22 && extraPerAct < 1.0 && severity !== 'normal') {
-      reasons.push(`日均发言 ${dailyAct.toFixed(1)} 条（基础积分占比偏高）`);
-      if (severity === 'medium') severity = 'high';
-    }
-
-    if (isHighQualityCreator && severity !== 'normal') {
-      severity = severity === 'high' ? 'medium' : 'normal';
-      reasons.push(`社区获赞较高（额外鸡腿/发言=${extraPerAct.toFixed(2)}），已自动降级`);
     }
   }
 

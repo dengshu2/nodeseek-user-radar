@@ -9,7 +9,7 @@ export function injectStyles(): void {
       to { opacity: 1; }
     }
 
-    /* 统一同行微胶囊组：直接内联在 .author-info 右侧，零垂直高度增加，零页面抖动 */
+    /* 统一同行微胶囊组：极简中性低对比度，不抢正文视觉焦点，hover 时轻柔提亮 */
     .nsr-cluster {
       display: inline-flex;
       flex-wrap: wrap;
@@ -17,10 +17,15 @@ export function injectStyles(): void {
       gap: 4px;
       margin-left: 6px;
       vertical-align: middle;
+      opacity: 0.78;
+      transition: opacity 0.16s ease;
       animation: nsr-fade-in 0.16s ease-out;
     }
+    .nsr-cluster:hover {
+      opacity: 1;
+    }
 
-    /* 数据与标签共享完全一致的几何尺寸、圆角、边框与字体排版 */
+    /* 数据与标签完全统一的中性细框胶囊（去荧光底色，绝不喧宾夺主） */
     .nsr-chip {
       display: inline-flex;
       align-items: center;
@@ -38,118 +43,52 @@ export function injectStyles(): void {
       user-select: none;
       box-sizing: border-box;
       border: 1px solid rgba(15, 23, 42, 0.09);
-      background: rgba(15, 23, 42, 0.035);
-      color: #475569;
+      background: rgba(15, 23, 42, 0.03);
+      color: #64748b;
       transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
     .nsr-chip:hover {
-      background: rgba(15, 23, 42, 0.07);
-      border-color: rgba(15, 23, 42, 0.16);
+      background: rgba(15, 23, 42, 0.065);
+      border-color: rgba(15, 23, 42, 0.18);
       color: #0f172a;
     }
     .dark-layout .nsr-chip {
-      border-color: rgba(255, 255, 255, 0.09);
-      background: rgba(255, 255, 255, 0.045);
-      color: #9ca3af;
+      border-color: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.035);
+      color: #8b949e;
     }
     .dark-layout .nsr-chip:hover {
-      background: rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.085);
       border-color: rgba(255, 255, 255, 0.18);
       color: #e5e7eb;
     }
 
     .nsr-chip-lv {
       font-weight: 600;
-      color: #334155;
+      color: #475569;
     }
     .dark-layout .nsr-chip-lv {
-      color: #cbd5e1;
+      color: #b1bac4;
     }
     .nsr-chip-sep {
       opacity: 0.35;
       margin: 0 -1px;
     }
 
-    /* 极简状态圆点：克制区分语义，不破坏整体统一质感 */
+    /* 仅靠 4.5px 低饱和微点区分语义，保持整页沉浸阅读感 */
     .nsr-dot {
-      width: 5px;
-      height: 5px;
+      width: 4.5px;
+      height: 4.5px;
       border-radius: 50%;
       flex-shrink: 0;
       display: inline-block;
     }
-
-    .nsr-chip--positive {
-      background: rgba(16, 185, 129, 0.07);
-      border-color: rgba(16, 185, 129, 0.22);
-      color: #047857;
-    }
-    .nsr-chip--positive .nsr-dot { background: #10b981; }
-    .nsr-chip--positive:hover {
-      background: rgba(16, 185, 129, 0.13);
-      border-color: rgba(16, 185, 129, 0.36);
-      color: #065f46;
-    }
-    .dark-layout .nsr-chip--positive {
-      background: rgba(16, 185, 129, 0.1);
-      border-color: rgba(16, 185, 129, 0.24);
-      color: #6ee7b7;
-    }
-    .dark-layout .nsr-chip--positive .nsr-dot { background: #34d399; }
-
-    .nsr-chip--info {
-      background: rgba(14, 165, 233, 0.07);
-      border-color: rgba(14, 165, 233, 0.22);
-      color: #0369a1;
-    }
-    .nsr-chip--info .nsr-dot { background: #0ea5e9; }
-    .nsr-chip--info:hover {
-      background: rgba(14, 165, 233, 0.13);
-      border-color: rgba(14, 165, 233, 0.36);
-      color: #075985;
-    }
-    .dark-layout .nsr-chip--info {
-      background: rgba(56, 189, 248, 0.1);
-      border-color: rgba(56, 189, 248, 0.24);
-      color: #7dd3fc;
-    }
-    .dark-layout .nsr-chip--info .nsr-dot { background: #38bdf8; }
-
-    .nsr-chip--medium {
-      background: rgba(245, 158, 11, 0.08);
-      border-color: rgba(245, 158, 11, 0.24);
-      color: #b45309;
-    }
-    .nsr-chip--medium .nsr-dot { background: #f59e0b; }
-    .nsr-chip--medium:hover {
-      background: rgba(245, 158, 11, 0.15);
-      border-color: rgba(245, 158, 11, 0.38);
-      color: #92400e;
-    }
-    .dark-layout .nsr-chip--medium {
-      background: rgba(245, 158, 11, 0.11);
-      border-color: rgba(245, 158, 11, 0.26);
-      color: #fcd34d;
-    }
-    .dark-layout .nsr-chip--medium .nsr-dot { background: #fbbf24; }
-
-    .nsr-chip--high {
-      background: rgba(225, 29, 72, 0.075);
-      border-color: rgba(225, 29, 72, 0.24);
-      color: #be123c;
-    }
-    .nsr-chip--high .nsr-dot { background: #e11d48; }
-    .nsr-chip--high:hover {
-      background: rgba(225, 29, 72, 0.14);
-      border-color: rgba(225, 29, 72, 0.38);
-      color: #9f1239;
-    }
-    .dark-layout .nsr-chip--high {
-      background: rgba(244, 63, 94, 0.12);
-      border-color: rgba(244, 63, 94, 0.28);
-      color: #fda4af;
-    }
-    .dark-layout .nsr-chip--high .nsr-dot { background: #fb7185; }
+    .nsr-chip--positive .nsr-dot { background: #10b981; opacity: 0.72; }
+    .nsr-chip--info .nsr-dot { background: #0ea5e9; opacity: 0.75; }
+    .nsr-chip--high .nsr-dot { background: #e11d48; opacity: 0.85; }
+    .dark-layout .nsr-chip--positive .nsr-dot { background: #34d399; opacity: 0.7; }
+    .dark-layout .nsr-chip--info .nsr-dot { background: #38bdf8; opacity: 0.75; }
+    .dark-layout .nsr-chip--high .nsr-dot { background: #fb7185; opacity: 0.85; }
 
     /* 楼主客观提示横幅：更轻盈克制，统一细边框风格 */
     .nsr-banner {
@@ -295,30 +234,36 @@ function tradeDirText(dir?: 'sell' | 'buy' | 'both'): string {
 
 interface PillSpec {
   text: string;
-  tone: 'positive' | 'info' | 'medium' | 'high';
+  tone: 'positive' | 'info' | 'high';
 }
 
-function collectPills(l1: L1Analysis | null, l2: RssUserRecord | null): PillSpec[] {
+function collectPills(
+  l1: L1Analysis | null,
+  l2: RssUserRecord | null,
+  postCtx?: PostContext
+): PillSpec[] {
   const pills: PillSpec[] = [];
   const isAdmin = Boolean(l1?.isAdmin);
   const hasExpose = !isAdmin && Boolean(l2?.exp && l2.exp.length > 0);
+  const isTradeContext = postCtx ? postCtx.isTradeBoard || postCtx.isSellIntent : true;
+  const allowFastInline = postCtx
+    ? isTradeContext && !postCtx.isBuyIntent && !postCtx.isClosedTrade
+    : true;
 
   // 1. 曝光板提及（最高优先级，中性措辞；管理员自动豁免）
   if (hasExpose) {
     pills.push({ text: `曝光提及(${l2!.exp!.length})`, tone: 'high' });
   }
 
-  // 2. L1 成长较快（管理员与注册满 240 天老号已豁免）
-  if (l1 && l1.severity === 'high') {
+  // 2. L1 成长较快（仅在交易区未结单出售帖内联展示，日常/收购帖零打扰；浮层内始终完整呈现）
+  if (allowFastInline && l1 && l1.severity === 'fast') {
     pills.push({ text: '成长较快', tone: 'high' });
-  } else if (l1 && l1.severity === 'medium') {
-    pills.push({ text: '成长偏快', tone: 'medium' });
   }
 
-  // 3. 官方推广 / 交易高频（中性画像）
+  // 3. 官方推广 / 交易高频（交易高频仅在交易场景内联展示，日常刷帖更清爽）
   if (l2?.tags.includes('official_promo')) {
     pills.push({ text: '官方推广', tone: 'info' });
-  } else if (l2?.tags.includes('high_freq_trade')) {
+  } else if (isTradeContext && l2?.tags.includes('high_freq_trade')) {
     pills.push({ text: `交易高频${tradeDirText(l2.tdir)}`, tone: 'info' });
   }
 
@@ -463,12 +408,13 @@ export function renderInlineBadges(
   username: string,
   l1: L1Analysis | null,
   l2: RssUserRecord | null,
+  postCtx: PostContext,
   showStatsChip: boolean
 ): void {
   const authorInfo = linkEl.closest('.author-info') as HTMLElement | null;
   if (!authorInfo) return;
 
-  const pills = collectPills(l1, l2);
+  const pills = collectPills(l1, l2, postCtx);
   if ((!showStatsChip || !l1) && pills.length === 0) return;
 
   let cluster = authorInfo.querySelector<HTMLElement>(':scope > .nsr-cluster');
@@ -574,11 +520,10 @@ export function renderOpBanners(
     );
   }
 
-  const isFast = l1 && !l1.isAdmin && l1.severity !== 'normal';
+  const isFast = l1 && !l1.isAdmin && l1.severity === 'fast';
 
   if (isTradeContext && isFast && !postCtx.isBuyIntent && !postCtx.isClosedTrade) {
-    if (l1.severity === 'high') tone = 'high';
-    else if (tone !== 'high') tone = 'medium';
+    if (tone !== 'high') tone = 'medium';
     alerts.push(
       `<strong>交易辅助提醒</strong>：Lv.${l1.rank} / 注册 ${l1.joinDays} 天 / 日均净增 ${l1.netCoinPerDay.toFixed(1)} 鸡腿。建议点进主页核查历史发帖，大额交易优先走官方认证中介。`
     );

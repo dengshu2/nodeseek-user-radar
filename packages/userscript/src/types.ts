@@ -11,7 +11,7 @@ export interface L1UserInfo {
 }
 
 export interface L1Analysis {
-  severity: 'normal' | 'medium' | 'high';
+  severity: 'normal' | 'fast';
   isAdmin: boolean;
   rank: number;
   joinDays: number | null;

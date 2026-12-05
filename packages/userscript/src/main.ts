@@ -40,7 +40,7 @@ function flushPendingRenders(): void {
   pendingRenders.clear();
   window.requestAnimationFrame(() => {
     for (const it of items) {
-      renderInlineBadges(it.linkEl, it.username, it.l1, it.l2, config.showTopStatsLine);
+      renderInlineBadges(it.linkEl, it.username, it.l1, it.l2, postCtx, config.showTopStatsLine);
     }
   });
 }
@@ -53,7 +53,7 @@ function enqueueRender(
   immediate = false
 ): void {
   if (immediate) {
-    renderInlineBadges(linkEl, username, l1, l2, config.showTopStatsLine);
+    renderInlineBadges(linkEl, username, l1, l2, postCtx, config.showTopStatsLine);
     return;
   }
   pendingRenders.set(linkEl, { linkEl, username, l1, l2 });

@@ -3,66 +3,101 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NodeSeek User Radar — 公开 RSS 画像与规则白皮书</title>
-    <meta name="description" content="面向 NodeSeek 社区的开源交易辅助与公开 RSS 客观统计雷达：不贴定性标签、不提供全站负面榜单、支持单用户自检查询与纯本地模式。" />
-    <meta property="og:title" content="NodeSeek User Radar — 公开 RSS 画像与规则白皮书" />
-    <meta property="og:description" content="在 NodeSeek 用户名旁轻量展示公开资料与历史客观统计，附带原帖证据链，仅供浏览参考。" />
+    <title>NodeSeek User Radar — 公开资料与交易辅助雷达</title>
+    <meta name="description" content="面向 NodeSeek 社区的开源交易辅助与公开 RSS 客观统计雷达：中性低干扰内联样式、不贴定性标签、支持单用户自检查询与纯本地模式。" />
+    <meta property="og:title" content="NodeSeek User Radar — 公开资料与交易辅助雷达" />
+    <meta property="og:description" content="在 NodeSeek 用户名旁以极简中性样式展示公开资料与历史客观统计，附带原帖证据链，仅供浏览参考。" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://radar.dengshu.ovh/" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header class="hero">
-      <div class="container">
-        <div class="badge-top">开源透明 · 公开 RSS 主题帖归档 · 零后端追踪</div>
-        <h1 class="brand-title"><img src="./favicon.svg" alt="" class="brand-logo" width="34" height="34" />NodeSeek User Radar</h1>
-        <p class="subtitle">
-          面向 NodeSeek 社区的轻量级油猴辅助脚本与公开数据透明门户。<br />
-          <strong>只呈现可核验的客观统计事实与原帖直达，不下价值定性结论。</strong>
-        </p>
-        <div class="actions">
-          <a class="btn btn-primary" href="./nodeseek-user-radar.user.js">一键安装油猴脚本</a>
-          <a class="btn btn-secondary" href="#self-check">单用户自检查询</a>
-          <a class="btn btn-ghost" href="#rules">查看规则白皮书</a>
-          <a class="btn btn-ghost" href="https://github.com/dengshu2/nodeseek-user-radar" target="_blank" rel="noopener">GitHub 源码</a>
-        </div>
-        <div class="disclaimer-box">
-          <strong>数据来源与边界声明：</strong>
-          历史统计数据完全来源于 NodeSeek 官方公开 RSS 主题帖归档（不含回帖、不含私信、不含非公开板块），存在定时同步延迟；所有标签与统计数字<strong>仅供浏览参考，不构成任何信用担保、交易背书或负面指控</strong>。大额交易请务必走官方认证中介。
+    <nav class="navbar">
+      <div class="container nav-inner">
+        <a class="nav-brand" href="./">
+          <img src="./favicon.svg" alt="" width="24" height="24" />
+          <span>NodeSeek User Radar</span>
+        </a>
+        <div class="nav-links">
+          <a href="#self-check">自检查询</a>
+          <a href="#preview">效果预览</a>
+          <a href="#rules">规则白皮书</a>
+          <a href="https://github.com/dengshu2/nodeseek-user-radar" target="_blank" rel="noopener">GitHub</a>
+          <a class="btn btn-dark btn-sm" href="./nodeseek-user-radar.user.js">一键安装脚本</a>
         </div>
       </div>
-    </header>
+    </nav>
 
-    <main class="container">
-      <section id="stats" class="card">
-        <h2>一、归档数据实时状态</h2>
-        <div id="stats-grid" class="stats-grid">
-          <div class="stat-item"><span class="stat-label">加载中...</span></div>
-        </div>
-        <p id="stats-footnote" class="muted"></p>
-      </section>
-
-      <section id="self-check" class="card">
-        <h2>二、单用户自检查询（透明复核）</h2>
-        <p class="muted">
-          输入任意 NodeSeek 用户名，查看该账号在当前公开 RSS 归档中命中的客观统计与标签说明（前端按 FNV-1a 哈希拉取静态分片，不经过追踪服务器；本展示站不提供全站负面榜单界面或一键整表导出，请勿恶意抓取二次搬运）。
+    <header class="hero" id="self-check">
+      <div class="container hero-inner">
+        <div class="hero-pill">开源透明 · 仅基于公开数据 · MIT</div>
+        <h1>NodeSeek 交易辅助与公开资料雷达</h1>
+        <p class="hero-sub">
+          在用户名旁以极简中性微胶囊呈现公开资料与历史客观统计，<strong>只陈述可核验事实，不下定性结论，不干扰日常沉浸刷帖</strong>。
         </p>
-        <form id="lookup-form" class="lookup-form">
+
+        <form id="lookup-form" class="hero-search">
           <input
             id="lookup-input"
             type="text"
-            placeholder="输入 NodeSeek 用户名，例如酒神"
+            placeholder="输入任意 NodeSeek 用户名，立即核查公开 RSS 归档统计（例如：酒神）"
             autocomplete="off"
             required
           />
           <button type="submit" class="btn btn-primary">查询统计</button>
         </form>
         <div id="lookup-result" class="lookup-result hidden"></div>
+
+        <div id="stats-strip" class="stats-strip">
+          <span class="muted">正在加载归档状态...</span>
+        </div>
+        <p id="stats-footnote" class="hero-footnote"></p>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <section id="preview" class="showcase">
+        <div class="showcase-media card">
+          <div class="showcase-head">
+            <span class="dot-group"><i></i><i></i><i></i></span>
+            <span class="showcase-caption">NodeSeek 帖子页实景渲染（中性低干扰内联 + 点击浮层）</span>
+          </div>
+          <img
+            src="./preview.png"
+            alt="NodeSeek User Radar 插件在 NodeSeek 帖子页的实际渲染效果"
+            class="preview-img"
+            onerror="this.style.display='none'"
+          />
+        </div>
+        <div class="showcase-points">
+          <div class="point-item">
+            <h3>沉浸刷帖，零抖动不抢戏</h3>
+            <p>所有标签统一采用极简中性灰底与 4.5px 低饱和微点，同行内联不撑开行高；「成长较快」「交易高频」严格限定在交易区展示，日常刷帖零打扰。</p>
+          </div>
+          <div class="point-item">
+            <h3>客观可核验，绝不定性</h3>
+            <p>拒绝“骗子/黑名单”定性标签与黑盒信用分，每个标签均附带触发数字与原帖直达链接；老号、高获赞创作者与论坛管理员自动豁免。</p>
+          </div>
+          <div class="point-item">
+            <h3>静态分片架构，隐私透明</h3>
+            <p>历史归档按用户名哈希切分为 256 个公开只读静态分片，不上传用户名、不携带 Cookie；随时可在油猴菜单一键切换为「纯本地模式」。</p>
+          </div>
+          <div class="point-actions">
+            <a class="btn btn-primary" href="./nodeseek-user-radar.user.js">一键安装油猴脚本</a>
+            <a class="btn btn-outline" href="#install">查看安装说明</a>
+          </div>
+        </div>
       </section>
 
       <section id="rules" class="card">
-        <h2>三、标签规则白皮书（单一事实源）</h2>
+        <div class="section-head">
+          <h2>标签规则白皮书</h2>
+          <a class="link-subtle" href="https://github.com/dengshu2/nodeseek-user-radar/blob/main/docs/rules.md" target="_blank" rel="noopener">完整白皮书 →</a>
+        </div>
+        <p class="muted">
+          数据由 L1 站内公开资料（实时）与 L2 公开 RSS 主题帖归档（2026-02-05 起，不含权限/私有帖与回帖）组成；所有统计仅供浏览参考，大额交易请优先走官方认证中介。
+        </p>
         <div class="table-wrap">
           <table>
             <thead>
@@ -70,57 +105,57 @@
                 <th>标签名称</th>
                 <th>类型 / 来源</th>
                 <th>客观触发口径</th>
-                <th>防误伤与设计说明</th>
+                <th>防误伤与边界说明</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><span class="tag tag-pos">⏳ 长期稳定活跃</span></td>
+                <td><span class="chip"><i class="dot dot-pos"></i>长期活跃</span></td>
                 <td>正向 · L2 (RSS)</td>
                 <td>归档期内跨 ≥ 6 个自然月均有公开主题帖</td>
-                <td>仅陈述长期持续发帖事实，不代表绝对安全担保</td>
+                <td>仅陈述长期持续发帖事实，有曝光提及时暂不展示</td>
               </tr>
               <tr>
-                <td><span class="tag tag-pos">📚 测评/技术活跃</span></td>
+                <td><span class="chip"><i class="dot dot-pos"></i>测评/技术</span></td>
                 <td>正向 · L2 (RSS)</td>
                 <td><code>tech+dev ≥ 5</code> 或 <code>review ≥ 5</code></td>
-                <td>快速识别社区内容贡献者，与交易风险完全解耦</td>
+                <td>识别社区内容贡献者，与交易风险完全解耦</td>
               </tr>
               <tr>
-                <td><span class="tag tag-pos">🎁 福利分享</span></td>
+                <td><span class="chip"><i class="dot dot-pos"></i>福利分享</span></td>
                 <td>正向 · L2 (RSS)</td>
-                <td>历史抽奖 / 送鸡 / 免费送 / 送出类主题帖 ≥ 3 篇（排除求购）</td>
-                <td>展示正向社区互动</td>
+                <td>抽奖 / 送鸡 / 免费送 / 抽一台 / 送出类主题帖 ≥ 3 篇</td>
+                <td>排除 <code>求</code> 开头标题，展示正向社区互动</td>
               </tr>
               <tr>
-                <td><span class="tag tag-info">📊 附：作者近期测评</span></td>
+                <td><span class="chip"><i class="dot dot-info"></i>附：作者近期测评</span></td>
                 <td>便捷 · L2 (RSS)</td>
                 <td>交易帖作者近 30 天内发过公开 <code>review</code> 帖</td>
-                <td>纯正向信息直达胶囊，绝不混入警告横幅，不做动机审判</td>
+                <td>纯正向直达条，绝不混入警告横幅，不做动机审判</td>
               </tr>
               <tr>
-                <td><span class="tag tag-info">🔁 交易高频</span></td>
+                <td><span class="chip"><i class="dot dot-info"></i>交易高频</span></td>
                 <td>中性 · L2 (RSS)</td>
                 <td>近 180 天 <code>trade ≥ 20</code> 且占同期主题帖 ≥ 50%</td>
-                <td>标注买卖方向（偏出/偏收/双边）；自动排除官方推广与低占比折腾玩家</td>
+                <td>仅在交易区展示并标注买卖方向；自动排除官方推广号</td>
               </tr>
               <tr>
-                <td><span class="tag tag-info">🏢 官方推广账号</span></td>
+                <td><span class="chip"><i class="dot dot-info"></i>官方推广</span></td>
                 <td>中性 · L2 (RSS)</td>
                 <td>近 180 天 <code>promotion ≥ 2</code> 帖</td>
                 <td>与个人交易用户做清晰隔离，不计入“交易高频”</td>
               </tr>
               <tr>
-                <td><span class="tag tag-warn">⚡ 成长较快</span></td>
+                <td><span class="chip"><i class="dot dot-high"></i>成长较快</span></td>
                 <td>提示 · L1 (本地)</td>
-                <td>注册 ≤ 240 天且 Lv.2+，低于同级天数参考线或日均净增 ≥ 18/25 鸡腿</td>
-                <td>注册满 240 天老号与管理员自动豁免；高获赞创作者自动降级；仅未结单出售帖弹顶部提醒</td>
+                <td>注册 ≤ 180 天且 Lv.3+，低于同级天数参考线（Lv3≤35/Lv4≤75/Lv5≤120/Lv6≤180 且日均 ≥ 18）或日均净增 ≥ 25 鸡腿</td>
+                <td><strong>仅在交易区未结单出售帖展示</strong>；老号、高获赞创作者与管理员直接豁免，收购帖与日常区零打扰</td>
               </tr>
               <tr>
-                <td><span class="tag tag-high">📌 曝光板有提及</span></td>
+                <td><span class="chip"><i class="dot dot-high"></i>曝光提及</span></td>
                 <td>提示 · L2 (RSS)</td>
-                <td><code>expose</code> 剔除水贴/AI/召唤管理及澄清已解决帖后按小写精确匹配站内作者</td>
-                <td><strong>绝不定性为骗子</strong>，管理员自动豁免，强制附原帖链接并注明含纠纷/澄清/误提及</td>
+                <td>近 365 天 <code>expose</code> 剔除水贴/召唤管理及澄清已解决帖后匹配 <code>@ID</code>（展示近 5 帖）</td>
+                <td><strong>绝不定性为骗子</strong>，管理员自动豁免，仅交易区/出售帖弹横幅，强制附原帖链接请自行核实</td>
               </tr>
             </tbody>
           </table>
@@ -128,28 +163,26 @@
       </section>
 
       <section id="install" class="card">
-        <h2>四、安装方式与反馈渠道</h2>
-        <div class="actions" style="margin-bottom:14px;">
+        <h2>安装方式与反馈渠道</h2>
+        <div class="actions">
           <a class="btn btn-primary" href="./nodeseek-user-radar.user.js">一键安装油猴脚本</a>
           <button type="button" id="copy-script-url" class="btn btn-outline">复制安装链接 (Install from URL)</button>
           <a class="btn btn-outline" href="./nodeseek-user-radar.user.js" download="nodeseek-user-radar.user.js">下载脚本文件</a>
         </div>
         <ol class="steps">
           <li>浏览器安装 <strong>Tampermonkey（篡改猴）</strong> 或 <strong>ScriptCat（脚本猫）</strong>。</li>
-          <li>点击上方 <strong>「一键安装油猴脚本」</strong>，浏览器会自动唤起扩展安装页（已配置 <code>@updateURL</code>，后续新版本自动检测更新，无需手动复制粘贴）。</li>
-          <li>若你的浏览器收紧了扩展权限导致点击后打开了代码页，可点 <strong>「复制安装链接」</strong> 粘贴到 <code>Dashboard → Utilities → Install from URL</code>，或点击「下载脚本文件」后拖入 Tampermonkey 面板安装。</li>
-          <li>
-            <strong>关于安装时的外部站点提示（隐私说明）</strong>：脚本仅请求本站 <code>radar.dengshu.ovh</code> 上的静态分片 JSON（按用户名哈希切分为 256 片，单片含百余位用户，不上传具体用户名、不携带 Cookie，服务端无法追踪你在查看谁）；也可在油猴菜单一键切换为<strong>纯本地模式</strong>（零外部请求）。
-          </li>
-          <li>本工具处于首个公开版本，如发现规则阈值不合理、明显误标或曝光帖已和解，欢迎通过 <a href="https://github.com/dengshu2/nodeseek-user-radar/issues" target="_blank" rel="noopener">GitHub Issues</a> 反馈，我们将核实并及时修正。</li>
+          <li>点击上方 <strong>「一键安装油猴脚本」</strong> 直接唤起扩展安装页（已内置 <code>@updateURL</code>，后续自动检测更新，无需手动复制粘贴）。</li>
+          <li>若浏览器收紧了扩展权限导致点击后打开代码页，可点「复制安装链接」粘贴到 <code>Dashboard → Utilities → Install from URL</code>，或下载文件后拖入管理面板安装。</li>
+          <li><strong>隐私说明</strong>：脚本仅从本站 <code>radar.dengshu.ovh</code> 拉取静态分片 JSON（不含 Cookie、不上传用户名），也可在油猴菜单一键切换为<strong>纯本地模式</strong>（零外部请求）。本展示站不提供全站负面榜单界面或一键整表导出，请勿恶意抓取二次搬运。</li>
+          <li>如发现规则阈值不合理、明显误标或曝光帖已和解，欢迎通过 <a href="https://github.com/dengshu2/nodeseek-user-radar/issues" target="_blank" rel="noopener">GitHub Issues</a> 反馈（支持仅填 UID 脱敏），我们将及时核实修正。</li>
         </ol>
       </section>
 
-      <section id="credits" class="card">
-        <h2>五、致谢与参考</h2>
+      <section id="credits" class="card card-compact">
+        <h2>致谢与参考</h2>
         <ul class="steps">
-          <li><strong>需求灵感</strong>：感谢 NodeSeek 坛友 <code>@是芙芙呀</code> 在《我来给论坛提个被人打死的建议》一帖中提出的“关注短时间快速升级 + 区分出售与收购场景”的核心想法。</li>
-          <li><strong>社区参考</strong>：感谢 <code>Nodeseek Pro</code>、<code>NodeSeek++</code> 在防风控串行队列与创作者防误伤模型方面的开源实践启发，以及社区同类插件在楼层顶部资料栏展示思路上的启发（本项目全部源码独立重写并遵循 MIT 协议）。</li>
+          <li><strong>需求灵感</strong>：感谢 NodeSeek 坛友 <code>@是芙芙呀</code> 在《我来给论坛提个被人打死的建议》中提出的核心思路——对短时间快速升级的账号增加客观提醒，并区分「出售」与「收购」交易场景。</li>
+          <li><strong>社区参考</strong>：感谢 <code>Nodeseek Pro</code>、<code>NodeSeek++</code> 在限流防风控与创作者防误伤模型方面的开源实践启发（本项目全部源码独立重写，遵循 MIT 协议）。</li>
         </ul>
       </section>
     </main>

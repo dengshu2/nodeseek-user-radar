@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.2.3
+// @version      0.3.0
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -24,15 +24,15 @@
 "use strict";
 (() => {
   // src/l1-analyzer.ts
-  var VETERAN_EXEMPT_DAYS = 240;
+  var VETERAN_EXEMPT_DAYS = 180;
   var LEVEL_DAY_THRESHOLDS = {
-    2: { high: 12, medium: 20 },
-    3: { high: 35, medium: 55 },
-    4: { high: 75, medium: 110 },
-    5: { high: 120, medium: 170 },
-    6: { high: 160, medium: 210 }
+    3: 35,
+    4: 75,
+    5: 120,
+    6: 180
   };
-  var COIN_PER_DAY_THRESHOLDS = { high: 25, medium: 18 };
+  var FAST_COIN_PER_DAY_WITH_LEVEL = 18;
+  var FAST_COIN_PER_DAY_EXTREME = 25;
   var QUALITY_EXEMPT_EXTRA_PER_ACT = 2;
   function analyzeL1(user) {
     const joinDays = user.created_at ? Math.max(1, Math.ceil((Date.now() - new Date(user.created_at).getTime()) / 864e5)) : null;
@@ -73,29 +73,14 @@
     const isHighQualityCreator = totalAct >= 15 && extraPerAct >= QUALITY_EXEMPT_EXTRA_PER_ACT || fans >= 25 && stardust >= 80 && dailyAct < 25;
     const reasons = [];
     let severity = "normal";
-    if (!isAdmin && rank >= 2 && joinDays <= VETERAN_EXEMPT_DAYS) {
-      const th = LEVEL_DAY_THRESHOLDS[rank] || LEVEL_DAY_THRESHOLDS[6];
-      if (joinDays <= th.high && netCoinPerDay >= 16) {
-        severity = "high";
+    if (!isAdmin && !isHighQualityCreator && rank >= 3 && joinDays <= VETERAN_EXEMPT_DAYS) {
+      const dayLimit = LEVEL_DAY_THRESHOLDS[rank] ?? VETERAN_EXEMPT_DAYS;
+      if (joinDays <= dayLimit && netCoinPerDay >= FAST_COIN_PER_DAY_WITH_LEVEL) {
+        severity = "fast";
         reasons.push(`\u6CE8\u518C ${joinDays} \u5929\u8FBE Lv.${rank}\uFF08\u65E5\u5747\u51C0\u589E ${netCoinPerDay.toFixed(1)} \u9E21\u817F\uFF09`);
-      } else if (joinDays <= th.medium && netCoinPerDay >= 13) {
-        severity = "medium";
-        reasons.push(`\u6CE8\u518C ${joinDays} \u5929\u8FBE Lv.${rank}\uFF08\u65E5\u5747\u51C0\u589E ${netCoinPerDay.toFixed(1)} \u9E21\u817F\uFF09`);
-      }
-      if (netCoinPerDay >= COIN_PER_DAY_THRESHOLDS.high) {
-        severity = "high";
-        if (!reasons.length) reasons.push(`\u6CE8\u518C ${joinDays} \u5929\u65E5\u5747\u51C0\u589E ${netCoinPerDay.toFixed(1)} \u9E21\u817F`);
-      } else if (netCoinPerDay >= COIN_PER_DAY_THRESHOLDS.medium && severity === "normal") {
-        severity = "medium";
+      } else if (netCoinPerDay >= FAST_COIN_PER_DAY_EXTREME) {
+        severity = "fast";
         reasons.push(`\u6CE8\u518C ${joinDays} \u5929\u65E5\u5747\u51C0\u589E ${netCoinPerDay.toFixed(1)} \u9E21\u817F`);
-      }
-      if (dailyAct >= 22 && extraPerAct < 1 && severity !== "normal") {
-        reasons.push(`\u65E5\u5747\u53D1\u8A00 ${dailyAct.toFixed(1)} \u6761\uFF08\u57FA\u7840\u79EF\u5206\u5360\u6BD4\u504F\u9AD8\uFF09`);
-        if (severity === "medium") severity = "high";
-      }
-      if (isHighQualityCreator && severity !== "normal") {
-        severity = severity === "high" ? "medium" : "normal";
-        reasons.push(`\u793E\u533A\u83B7\u8D5E\u8F83\u9AD8\uFF08\u989D\u5916\u9E21\u817F/\u53D1\u8A00=${extraPerAct.toFixed(2)}\uFF09\uFF0C\u5DF2\u81EA\u52A8\u964D\u7EA7`);
       }
     }
     return {
@@ -389,7 +374,7 @@
       to { opacity: 1; }
     }
 
-    /* \u7EDF\u4E00\u540C\u884C\u5FAE\u80F6\u56CA\u7EC4\uFF1A\u76F4\u63A5\u5185\u8054\u5728 .author-info \u53F3\u4FA7\uFF0C\u96F6\u5782\u76F4\u9AD8\u5EA6\u589E\u52A0\uFF0C\u96F6\u9875\u9762\u6296\u52A8 */
+    /* \u7EDF\u4E00\u540C\u884C\u5FAE\u80F6\u56CA\u7EC4\uFF1A\u6781\u7B80\u4E2D\u6027\u4F4E\u5BF9\u6BD4\u5EA6\uFF0C\u4E0D\u62A2\u6B63\u6587\u89C6\u89C9\u7126\u70B9\uFF0Chover \u65F6\u8F7B\u67D4\u63D0\u4EAE */
     .nsr-cluster {
       display: inline-flex;
       flex-wrap: wrap;
@@ -397,10 +382,15 @@
       gap: 4px;
       margin-left: 6px;
       vertical-align: middle;
+      opacity: 0.78;
+      transition: opacity 0.16s ease;
       animation: nsr-fade-in 0.16s ease-out;
     }
+    .nsr-cluster:hover {
+      opacity: 1;
+    }
 
-    /* \u6570\u636E\u4E0E\u6807\u7B7E\u5171\u4EAB\u5B8C\u5168\u4E00\u81F4\u7684\u51E0\u4F55\u5C3A\u5BF8\u3001\u5706\u89D2\u3001\u8FB9\u6846\u4E0E\u5B57\u4F53\u6392\u7248 */
+    /* \u6570\u636E\u4E0E\u6807\u7B7E\u5B8C\u5168\u7EDF\u4E00\u7684\u4E2D\u6027\u7EC6\u6846\u80F6\u56CA\uFF08\u53BB\u8367\u5149\u5E95\u8272\uFF0C\u7EDD\u4E0D\u55A7\u5BBE\u593A\u4E3B\uFF09 */
     .nsr-chip {
       display: inline-flex;
       align-items: center;
@@ -418,118 +408,52 @@
       user-select: none;
       box-sizing: border-box;
       border: 1px solid rgba(15, 23, 42, 0.09);
-      background: rgba(15, 23, 42, 0.035);
-      color: #475569;
+      background: rgba(15, 23, 42, 0.03);
+      color: #64748b;
       transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
     .nsr-chip:hover {
-      background: rgba(15, 23, 42, 0.07);
-      border-color: rgba(15, 23, 42, 0.16);
+      background: rgba(15, 23, 42, 0.065);
+      border-color: rgba(15, 23, 42, 0.18);
       color: #0f172a;
     }
     .dark-layout .nsr-chip {
-      border-color: rgba(255, 255, 255, 0.09);
-      background: rgba(255, 255, 255, 0.045);
-      color: #9ca3af;
+      border-color: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.035);
+      color: #8b949e;
     }
     .dark-layout .nsr-chip:hover {
-      background: rgba(255, 255, 255, 0.09);
+      background: rgba(255, 255, 255, 0.085);
       border-color: rgba(255, 255, 255, 0.18);
       color: #e5e7eb;
     }
 
     .nsr-chip-lv {
       font-weight: 600;
-      color: #334155;
+      color: #475569;
     }
     .dark-layout .nsr-chip-lv {
-      color: #cbd5e1;
+      color: #b1bac4;
     }
     .nsr-chip-sep {
       opacity: 0.35;
       margin: 0 -1px;
     }
 
-    /* \u6781\u7B80\u72B6\u6001\u5706\u70B9\uFF1A\u514B\u5236\u533A\u5206\u8BED\u4E49\uFF0C\u4E0D\u7834\u574F\u6574\u4F53\u7EDF\u4E00\u8D28\u611F */
+    /* \u4EC5\u9760 4.5px \u4F4E\u9971\u548C\u5FAE\u70B9\u533A\u5206\u8BED\u4E49\uFF0C\u4FDD\u6301\u6574\u9875\u6C89\u6D78\u9605\u8BFB\u611F */
     .nsr-dot {
-      width: 5px;
-      height: 5px;
+      width: 4.5px;
+      height: 4.5px;
       border-radius: 50%;
       flex-shrink: 0;
       display: inline-block;
     }
-
-    .nsr-chip--positive {
-      background: rgba(16, 185, 129, 0.07);
-      border-color: rgba(16, 185, 129, 0.22);
-      color: #047857;
-    }
-    .nsr-chip--positive .nsr-dot { background: #10b981; }
-    .nsr-chip--positive:hover {
-      background: rgba(16, 185, 129, 0.13);
-      border-color: rgba(16, 185, 129, 0.36);
-      color: #065f46;
-    }
-    .dark-layout .nsr-chip--positive {
-      background: rgba(16, 185, 129, 0.1);
-      border-color: rgba(16, 185, 129, 0.24);
-      color: #6ee7b7;
-    }
-    .dark-layout .nsr-chip--positive .nsr-dot { background: #34d399; }
-
-    .nsr-chip--info {
-      background: rgba(14, 165, 233, 0.07);
-      border-color: rgba(14, 165, 233, 0.22);
-      color: #0369a1;
-    }
-    .nsr-chip--info .nsr-dot { background: #0ea5e9; }
-    .nsr-chip--info:hover {
-      background: rgba(14, 165, 233, 0.13);
-      border-color: rgba(14, 165, 233, 0.36);
-      color: #075985;
-    }
-    .dark-layout .nsr-chip--info {
-      background: rgba(56, 189, 248, 0.1);
-      border-color: rgba(56, 189, 248, 0.24);
-      color: #7dd3fc;
-    }
-    .dark-layout .nsr-chip--info .nsr-dot { background: #38bdf8; }
-
-    .nsr-chip--medium {
-      background: rgba(245, 158, 11, 0.08);
-      border-color: rgba(245, 158, 11, 0.24);
-      color: #b45309;
-    }
-    .nsr-chip--medium .nsr-dot { background: #f59e0b; }
-    .nsr-chip--medium:hover {
-      background: rgba(245, 158, 11, 0.15);
-      border-color: rgba(245, 158, 11, 0.38);
-      color: #92400e;
-    }
-    .dark-layout .nsr-chip--medium {
-      background: rgba(245, 158, 11, 0.11);
-      border-color: rgba(245, 158, 11, 0.26);
-      color: #fcd34d;
-    }
-    .dark-layout .nsr-chip--medium .nsr-dot { background: #fbbf24; }
-
-    .nsr-chip--high {
-      background: rgba(225, 29, 72, 0.075);
-      border-color: rgba(225, 29, 72, 0.24);
-      color: #be123c;
-    }
-    .nsr-chip--high .nsr-dot { background: #e11d48; }
-    .nsr-chip--high:hover {
-      background: rgba(225, 29, 72, 0.14);
-      border-color: rgba(225, 29, 72, 0.38);
-      color: #9f1239;
-    }
-    .dark-layout .nsr-chip--high {
-      background: rgba(244, 63, 94, 0.12);
-      border-color: rgba(244, 63, 94, 0.28);
-      color: #fda4af;
-    }
-    .dark-layout .nsr-chip--high .nsr-dot { background: #fb7185; }
+    .nsr-chip--positive .nsr-dot { background: #10b981; opacity: 0.72; }
+    .nsr-chip--info .nsr-dot { background: #0ea5e9; opacity: 0.75; }
+    .nsr-chip--high .nsr-dot { background: #e11d48; opacity: 0.85; }
+    .dark-layout .nsr-chip--positive .nsr-dot { background: #34d399; opacity: 0.7; }
+    .dark-layout .nsr-chip--info .nsr-dot { background: #38bdf8; opacity: 0.75; }
+    .dark-layout .nsr-chip--high .nsr-dot { background: #fb7185; opacity: 0.85; }
 
     /* \u697C\u4E3B\u5BA2\u89C2\u63D0\u793A\u6A2A\u5E45\uFF1A\u66F4\u8F7B\u76C8\u514B\u5236\uFF0C\u7EDF\u4E00\u7EC6\u8FB9\u6846\u98CE\u683C */
     .nsr-banner {
@@ -662,21 +586,21 @@
     if (dir === "both") return "\xB7\u53CC\u8FB9";
     return "";
   }
-  function collectPills(l1, l2) {
+  function collectPills(l1, l2, postCtx2) {
     const pills = [];
     const isAdmin = Boolean(l1?.isAdmin);
     const hasExpose = !isAdmin && Boolean(l2?.exp && l2.exp.length > 0);
+    const isTradeContext = postCtx2 ? postCtx2.isTradeBoard || postCtx2.isSellIntent : true;
+    const allowFastInline = postCtx2 ? isTradeContext && !postCtx2.isBuyIntent && !postCtx2.isClosedTrade : true;
     if (hasExpose) {
       pills.push({ text: `\u66DD\u5149\u63D0\u53CA(${l2.exp.length})`, tone: "high" });
     }
-    if (l1 && l1.severity === "high") {
+    if (allowFastInline && l1 && l1.severity === "fast") {
       pills.push({ text: "\u6210\u957F\u8F83\u5FEB", tone: "high" });
-    } else if (l1 && l1.severity === "medium") {
-      pills.push({ text: "\u6210\u957F\u504F\u5FEB", tone: "medium" });
     }
     if (l2?.tags.includes("official_promo")) {
       pills.push({ text: "\u5B98\u65B9\u63A8\u5E7F", tone: "info" });
-    } else if (l2?.tags.includes("high_freq_trade")) {
+    } else if (isTradeContext && l2?.tags.includes("high_freq_trade")) {
       pills.push({ text: `\u4EA4\u6613\u9AD8\u9891${tradeDirText(l2.tdir)}`, tone: "info" });
     }
     if (l2?.tags.includes("content_creator")) {
@@ -787,10 +711,10 @@
     pop.style.left = `${left}px`;
     activePopover = pop;
   }
-  function renderInlineBadges(linkEl, username, l1, l2, showStatsChip) {
+  function renderInlineBadges(linkEl, username, l1, l2, postCtx2, showStatsChip) {
     const authorInfo = linkEl.closest(".author-info");
     if (!authorInfo) return;
-    const pills = collectPills(l1, l2);
+    const pills = collectPills(l1, l2, postCtx2);
     if ((!showStatsChip || !l1) && pills.length === 0) return;
     let cluster = authorInfo.querySelector(":scope > .nsr-cluster");
     if (!cluster) {
@@ -866,10 +790,9 @@
         `<strong>\u66DD\u5149\u677F\u6709\u63D0\u53CA\uFF08\u8FD1 365 \u5929\uFF0C\u5C55\u793A ${l2.exp.length} \u5E16\uFF09</strong>\uFF1A${links}\uFF08\u542B\u7EA0\u7EB7\u3001\u6F84\u6E05\u6216\u8BEF\u63D0\u53CA\uFF0C\u8BF7\u70B9\u51FB\u539F\u5E16\u81EA\u884C\u6838\u5B9E\uFF09`
       );
     }
-    const isFast = l1 && !l1.isAdmin && l1.severity !== "normal";
+    const isFast = l1 && !l1.isAdmin && l1.severity === "fast";
     if (isTradeContext && isFast && !postCtx2.isBuyIntent && !postCtx2.isClosedTrade) {
-      if (l1.severity === "high") tone = "high";
-      else if (tone !== "high") tone = "medium";
+      if (tone !== "high") tone = "medium";
       alerts.push(
         `<strong>\u4EA4\u6613\u8F85\u52A9\u63D0\u9192</strong>\uFF1ALv.${l1.rank} / \u6CE8\u518C ${l1.joinDays} \u5929 / \u65E5\u5747\u51C0\u589E ${l1.netCoinPerDay.toFixed(1)} \u9E21\u817F\u3002\u5EFA\u8BAE\u70B9\u8FDB\u4E3B\u9875\u6838\u67E5\u5386\u53F2\u53D1\u5E16\uFF0C\u5927\u989D\u4EA4\u6613\u4F18\u5148\u8D70\u5B98\u65B9\u8BA4\u8BC1\u4E2D\u4ECB\u3002`
       );
@@ -907,13 +830,13 @@
     pendingRenders.clear();
     window.requestAnimationFrame(() => {
       for (const it of items) {
-        renderInlineBadges(it.linkEl, it.username, it.l1, it.l2, config.showTopStatsLine);
+        renderInlineBadges(it.linkEl, it.username, it.l1, it.l2, postCtx, config.showTopStatsLine);
       }
     });
   }
   function enqueueRender(linkEl, username, l1, l2, immediate = false) {
     if (immediate) {
-      renderInlineBadges(linkEl, username, l1, l2, config.showTopStatsLine);
+      renderInlineBadges(linkEl, username, l1, l2, postCtx, config.showTopStatsLine);
       return;
     }
     pendingRenders.set(linkEl, { linkEl, username, l1, l2 });

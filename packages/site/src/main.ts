@@ -39,13 +39,13 @@ interface RssUserRecord {
   exp?: PostLinkRef[];
 }
 
-const TAG_DISPLAY: Record<string, { label: string; cls: string }> = {
-  stable_active: { label: '⏳ 长期稳定活跃', cls: 'tag-pos' },
-  content_creator: { label: '📚 测评/技术活跃', cls: 'tag-pos' },
-  giveaway_sharer: { label: '🎁 福利分享', cls: 'tag-pos' },
-  official_promo: { label: '🏢 官方推广账号', cls: 'tag-info' },
-  high_freq_trade: { label: '🔁 交易高频', cls: 'tag-info' },
-  expose_mentioned: { label: '📌 曝光板有提及', cls: 'tag-high' },
+const TAG_DISPLAY: Record<string, { label: string; dot: string }> = {
+  stable_active: { label: '长期活跃', dot: 'dot-pos' },
+  content_creator: { label: '测评/技术', dot: 'dot-pos' },
+  giveaway_sharer: { label: '福利分享', dot: 'dot-pos' },
+  official_promo: { label: '官方推广', dot: 'dot-info' },
+  high_freq_trade: { label: '交易高频', dot: 'dot-info' },
+  expose_mentioned: { label: '曝光提及', dot: 'dot-high' },
 };
 
 function fnv1aShard(username: string): string {
@@ -68,7 +68,7 @@ function escapeHtml(text: string): string {
 }
 
 async function loadMeta(): Promise<void> {
-  const grid = document.getElementById('stats-grid')!;
+  const strip = document.getElementById('stats-strip')!;
   const footnote = document.getElementById('stats-footnote')!;
   try {
     const res = await fetch('./data/meta.json');
@@ -76,25 +76,25 @@ async function loadMeta(): Promise<void> {
     const meta = (await res.json()) as MetaJson;
 
     const items = [
-      { label: '归档公开主题帖', value: meta.total_posts.toLocaleString() },
-      { label: '覆盖发帖作者', value: meta.total_authors.toLocaleString() },
-      { label: '归档时间范围', value: `${meta.archive_start} ~ ${meta.archive_end.slice(0, 10)}` },
-      { label: '交易高频（180天）', value: (meta.tag_counts.high_freq_trade ?? 0).toLocaleString() },
-      { label: '测评/技术活跃', value: (meta.tag_counts.content_creator ?? 0).toLocaleString() },
-      { label: '曝光板有提及', value: (meta.tag_counts.expose_mentioned ?? 0).toLocaleString() },
+      { label: '归档公开帖', value: meta.total_posts.toLocaleString() },
+      { label: '覆盖作者', value: meta.total_authors.toLocaleString() },
+      { label: '归档范围', value: `${meta.archive_start} ~ ${meta.archive_end.slice(5, 10)}` },
+      { label: '交易高频', value: (meta.tag_counts.high_freq_trade ?? 0).toLocaleString() },
+      { label: '测评/技术', value: (meta.tag_counts.content_creator ?? 0).toLocaleString() },
+      { label: '静态分片', value: `${meta.shard_count} 片` },
     ];
 
-    grid.innerHTML = items
+    strip.innerHTML = items
       .map(
         (it) =>
-          `<div class="stat-item"><span class="stat-label">${escapeHtml(it.label)}</span><span class="stat-value">${escapeHtml(it.value)}</span></div>`
+          `<span class="stat-pill"><span>${escapeHtml(it.label)}</span><strong>${escapeHtml(it.value)}</strong></span>`
       )
       .join('');
 
-    footnote.textContent = `${meta.is_demo ? '[演示快照] ' : ''}数据来源：${meta.source} ｜ 生成时间：${meta.generated_at} ｜ 静态分片数：${meta.shard_count}`;
+    footnote.textContent = `${meta.is_demo ? '[演示快照] ' : ''}公开 RSS 主题帖归档（不含权限/私有帖与回帖） · 最近同步：${meta.generated_at}`;
   } catch {
-    grid.innerHTML =
-      '<div class="stat-item"><span class="stat-label">统计数据暂时不可用</span><span class="stat-value">请稍后刷新重试</span></div>';
+    strip.innerHTML =
+      '<span class="muted">统计数据暂时不可用，请稍后刷新重试</span>';
   }
 }
 
@@ -131,8 +131,8 @@ form.addEventListener('submit', async (ev) => {
       rec.tags.length > 0
         ? rec.tags
             .map((code) => {
-              const info = TAG_DISPLAY[code] || { label: code, cls: 'tag-info' };
-              return `<span class="tag ${info.cls}" style="margin-right:6px;">${escapeHtml(info.label)}</span>`;
+              const info = TAG_DISPLAY[code] || { label: code, dot: 'dot-info' };
+              return `<span class="chip" style="margin-right:6px;"><i class="dot ${info.dot}"></i>${escapeHtml(info.label)}</span>`;
             })
             .join('')
         : '<span class="muted">无特殊统计标签（常规活跃用户）</span>';
