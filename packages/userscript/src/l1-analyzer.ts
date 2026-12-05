@@ -1,15 +1,18 @@
 import type { L1Analysis, L1UserInfo, PostContext } from './types';
 
+// 仅针对短期快速升级账号（注册满 240 天的老号绝不触发成长较快/偏快）
+const VETERAN_EXEMPT_DAYS = 240;
+
 const LEVEL_DAY_THRESHOLDS: Record<number, { high: number; medium: number }> = {
-  2: { high: 15, medium: 28 },
-  3: { high: 45, medium: 75 },
-  4: { high: 100, medium: 150 },
-  5: { high: 160, medium: 230 },
-  6: { high: 240, medium: 330 },
+  2: { high: 12, medium: 20 },
+  3: { high: 35, medium: 55 },
+  4: { high: 75, medium: 110 },
+  5: { high: 120, medium: 170 },
+  6: { high: 160, medium: 210 },
 };
 
-const COIN_PER_DAY_THRESHOLDS = { high: 20, medium: 13 };
-const QUALITY_EXEMPT_EXTRA_PER_ACT = 2.2;
+const COIN_PER_DAY_THRESHOLDS = { high: 25, medium: 18 };
+const QUALITY_EXEMPT_EXTRA_PER_ACT = 2.0;
 
 export function analyzeL1(user: L1UserInfo): L1Analysis {
   const joinDays = user.created_at
@@ -60,31 +63,30 @@ export function analyzeL1(user: L1UserInfo): L1Analysis {
   // 额外获赞鸡腿高，或粉丝数较高且星辰/发言比健康时视为社区高认可创作者
   const isHighQualityCreator =
     (totalAct >= 15 && extraPerAct >= QUALITY_EXEMPT_EXTRA_PER_ACT) ||
-    (fans >= 30 && stardust >= 100 && dailyAct < 25);
+    (fans >= 25 && stardust >= 80 && dailyAct < 25);
 
   const reasons: string[] = [];
   let severity: 'normal' | 'medium' | 'high' = 'normal';
 
-  if (rank >= 2) {
+  if (rank >= 2 && joinDays <= VETERAN_EXEMPT_DAYS) {
     const th = LEVEL_DAY_THRESHOLDS[rank] || LEVEL_DAY_THRESHOLDS[6];
-    // 必须同时具备较快的日均净增速率（>= 10 鸡腿/天）才按天数触发，避免误伤 300 天日均 8 鸡腿的正常老用户
-    if (joinDays <= th.high && netCoinPerDay >= 13) {
+    if (joinDays <= th.high && netCoinPerDay >= 16) {
       severity = 'high';
       reasons.push(`注册 ${joinDays} 天达 Lv.${rank}（日均净增 ${netCoinPerDay.toFixed(1)} 鸡腿）`);
-    } else if (joinDays <= th.medium && netCoinPerDay >= 10) {
+    } else if (joinDays <= th.medium && netCoinPerDay >= 13) {
       severity = 'medium';
       reasons.push(`注册 ${joinDays} 天达 Lv.${rank}（日均净增 ${netCoinPerDay.toFixed(1)} 鸡腿）`);
     }
 
     if (netCoinPerDay >= COIN_PER_DAY_THRESHOLDS.high) {
       severity = 'high';
-      if (!reasons.length) reasons.push(`日均净增 ${netCoinPerDay.toFixed(1)} 鸡腿`);
+      if (!reasons.length) reasons.push(`注册 ${joinDays} 天日均净增 ${netCoinPerDay.toFixed(1)} 鸡腿`);
     } else if (netCoinPerDay >= COIN_PER_DAY_THRESHOLDS.medium && severity === 'normal') {
       severity = 'medium';
-      reasons.push(`日均净增 ${netCoinPerDay.toFixed(1)} 鸡腿`);
+      reasons.push(`注册 ${joinDays} 天日均净增 ${netCoinPerDay.toFixed(1)} 鸡腿`);
     }
 
-    if (dailyAct >= 20 && extraPerAct < 1.0) {
+    if (dailyAct >= 22 && extraPerAct < 1.0 && severity !== 'normal') {
       reasons.push(`日均发言 ${dailyAct.toFixed(1)} 条（基础积分占比偏高）`);
       if (severity === 'medium') severity = 'high';
     }
@@ -113,13 +115,6 @@ export function analyzeL1(user: L1UserInfo): L1Analysis {
   };
 }
 
-const DISPUTE_ASSET_RULES: Array<{ label: string; pattern: RegExp }> = [
-  { label: 'AI 成品号/订阅', pattern: /(?:claude|chatgpt|gpt\s*plus|openai|codex|cursor|gemini\s*pro|copilot)\s*(?:号|账号|成品|订阅|代充|合租|拼车|pro|plus|team|max)|成品号|api\s*号/i },
-  { label: '拼车/合租', pattern: /拼车|合租|车位|发车|上车|家庭组/i },
-  { label: '甲骨文/云账号', pattern: /甲骨文|龟壳|(?:oracle|gcp|aws|azure|do)\s*(?:号|账号|成品|鸡)/i },
-  { label: '虚拟卡/代充', pattern: /虚拟卡|代充|代付|代开|u\s*卡|bybit|wise/i },
-];
-
 export function detectPostContext(): PostContext {
   const titleEl = document.querySelector('h1, .post-title, .nsk-post h1');
   const title = (titleEl?.textContent || document.title || '').trim();
@@ -131,13 +126,11 @@ export function detectPostContext(): PostContext {
   const categoryText = (categoryLink?.textContent || '').trim();
   const isTradeBoard =
     /\/categories\/trade\b/i.test(categoryHref) || categoryText === '交易';
-  const isCarpoolBoard =
-    /\/categories\/carpool\b/i.test(categoryHref) || categoryText === '拼车';
 
   const isBuyIntent =
-    /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*(?:收|求购|高价收|诚心收|收个|收一台|收只|收鸡|求收)/i.test(
+    /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*(?:(?:高?溢价|诚心|明盘|带价|\d+(?:\.\d+)?\s*[rR元刀uU]?)\s*)?(?:收|求购|求收)/i.test(
       title
-    ) || /(?:求购|诚心收|收一台|收一只)/.test(title);
+    ) || /(?:求购|诚心收|溢价收|高价收|收一台|收一只)/.test(title);
   const isSellIntent =
     !isBuyIntent &&
     (/(?:^|[\s【\[])(?:出|出售|卖|转让|割爱|明盘|低价出|折价出|平价出|溢价出|出个|出一台|出一只|出鸡)/i.test(
@@ -145,21 +138,10 @@ export function detectPostContext(): PostContext {
     ) ||
       /(?:明盘|带价出|剩余价值出|原油出|原邮出|push出|改邮出)/i.test(title));
 
-  const disputeAssetLabels: string[] = [];
-  if (isTradeBoard || isCarpoolBoard || isSellIntent) {
-    for (const rule of DISPUTE_ASSET_RULES) {
-      if (rule.pattern.test(title)) {
-        disputeAssetLabels.push(rule.label);
-      }
-    }
-  }
-
   return {
     title,
     isTradeBoard,
     isSellIntent,
     isBuyIntent,
-    isHighDisputeAsset: disputeAssetLabels.length > 0,
-    disputeAssetLabels,
   };
 }

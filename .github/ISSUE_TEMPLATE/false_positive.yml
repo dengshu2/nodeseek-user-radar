@@ -20,7 +20,6 @@ body:
         - 静默后活跃
         - 交易高频
         - 福利分享
-        - 高争议品类提示
         - 其他
     validations:
       required: true

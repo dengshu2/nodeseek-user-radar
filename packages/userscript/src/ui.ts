@@ -175,6 +175,10 @@ export function injectStyles(): void {
     .nsr-banner a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
     .nsr-review-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 10px;
       margin: 8px 0 10px;
       padding: 8px 12px;
       border-radius: 6px;
@@ -190,7 +194,8 @@ export function injectStyles(): void {
       border-color: rgba(56, 189, 248, 0.22);
       color: #bae6fd;
     }
-    .nsr-review-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; margin-right: 10px; }
+    .nsr-review-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+    .nsr-review-sep { opacity: 0.45; }
 
     /* 详情浮层 */
     .nsr-popover {
@@ -264,6 +269,15 @@ function formatCompactNum(n: number): string {
   if (n >= 10000) return `${(n / 10000).toFixed(1)}w`;
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
   return String(n);
+}
+
+function formatTradeLine(l2: RssUserRecord): string {
+  const pct = l2.a180 ? Math.round((l2.t180 / l2.a180) * 100) : 0;
+  if (l2.t180 === 0) return `近 180 天交易帖 0`;
+  if (l2.s180 === 0 && l2.b180 === 0) {
+    return `近 180 天交易帖 ${l2.t180}（占同期 ${pct}%）`;
+  }
+  return `近 180 天交易帖 ${l2.t180}（出 ${l2.s180} / 收 ${l2.b180}，占同期 ${pct}%）`;
 }
 
 function tradeDirText(dir?: 'sell' | 'buy' | 'both'): string {
@@ -372,9 +386,9 @@ function openDetailPopover(
 
   if (l2) {
     const rssLines: string[] = [
-      `<div><strong>公开 RSS 主题帖归档（L2 统计）</strong></div>`,
-      `<div>总主题帖 ${l2.tp} · 活跃月份 ${l2.am} 个月 · 测评 ${l2.rv} / 技术 ${l2.tc} / 福利 ${l2.gw}</div>`,
-      `<div>近 180 天交易帖 ${l2.t180}（出 ${l2.s180} / 收 ${l2.b180}，占同期 ${l2.a180 ? Math.round((l2.t180 / l2.a180) * 100) : 0}%）</div>`,
+      `<div><strong>公开 RSS 归档（2026-02-05 起）</strong></div>`,
+      `<div>归档公开帖 ${l2.tp} · 活跃 ${l2.am} 个月 · 测评 ${l2.rv} / 技术 ${l2.tc} / 福利 ${l2.gw}</div>`,
+      `<div>${formatTradeLine(l2)}</div>`,
     ];
     if (l2.tags.includes('dormant_revival')) {
       rssLines.push(
@@ -416,7 +430,7 @@ function openDetailPopover(
     ${pillsHtml}
     ${sections.join('')}
     <div class="nsr-popover-note">
-      * 基于公开资料与公开 RSS 主题帖归档（不含回帖与私信），仅供浏览参考，不构成任何信用担保或负面定性。
+      * L2 仅统计 2026-02-05 起进入公开 RSS 的主题帖（不含权限/私有帖及回帖），仅供浏览参考，不构成任何信用担保或负面定性。
     </div>
   `;
 
@@ -523,12 +537,12 @@ export function renderOpBanners(
         (r) =>
           `<a href="/post-${safePostId(r.id)}-1" target="_blank" rel="noopener">[${escapeHtml(r.d)}] ${escapeHtml(r.t)}</a>`
       )
-      .join('');
-    bar.innerHTML = `<strong>附：作者近期公开测评</strong>（便捷参考）：${links}`;
+      .join('<span class="nsr-review-sep">｜</span>');
+    bar.innerHTML = `<span><strong>附：作者近期公开测评</strong>（便捷参考）：</span>${links}`;
     insertBeforeContent(bar);
   }
 
-  // B. 客观提示横幅（合并曝光板提及 / 成长较快 / 静默复出 / 高争议品类）
+  // B. 客观提示横幅（曝光板提及；出售帖的成长较快 / 静默复出提醒；收购帖不弹冗余横幅）
   const alerts: string[] = [];
   let tone: 'high' | 'medium' | 'info' = 'info';
 
@@ -549,28 +563,14 @@ export function renderOpBanners(
   const isFast = l1 && l1.severity !== 'normal';
   const isRevival = Boolean(l2?.tags.includes('dormant_revival'));
 
-  if ((isFast || isRevival) && (postCtx.isTradeBoard || postCtx.isSellIntent)) {
-    if (postCtx.isBuyIntent) {
-      if (tone === 'info') tone = 'info';
-      alerts.push(
-        `<strong>收购帖提示</strong>：楼主账号近期成长较快或长期静默后恢复发帖；当前为收购场景，可正常评估，仍请注意先鸡/先款顺序。`
-      );
-    } else {
-      if (l1?.severity === 'high') tone = 'high';
-      else if (tone !== 'high') tone = 'medium';
-      const detailParts: string[] = [];
-      if (isFast && l1) detailParts.push(`Lv.${l1.rank} / 注册 ${l1.joinDays} 天 / 日均净增 ${l1.netCoinPerDay.toFixed(1)} 鸡腿`);
-      if (isRevival && l2) detailParts.push(`此前 ${l2.gap} 天无公开主题帖，近 30 天新增 ${l2.p30} 帖`);
-      alerts.push(
-        `<strong>交易辅助提醒</strong>：${detailParts.join('；')}。建议点进主页核查历史发帖，大额交易优先走官方认证中介。`
-      );
-    }
-  }
-
-  if (postCtx.isHighDisputeAsset) {
-    if (tone === 'info') tone = 'medium';
+  if ((isFast || isRevival) && !postCtx.isBuyIntent && (postCtx.isTradeBoard || postCtx.isSellIntent)) {
+    if (l1?.severity === 'high') tone = 'high';
+    else if (tone !== 'high') tone = 'medium';
+    const detailParts: string[] = [];
+    if (isFast && l1) detailParts.push(`Lv.${l1.rank} / 注册 ${l1.joinDays} 天 / 日均净增 ${l1.netCoinPerDay.toFixed(1)} 鸡腿`);
+    if (isRevival && l2) detailParts.push(`此前 ${l2.gap} 天无公开主题帖，近 30 天新增 ${l2.p30} 帖`);
     alerts.push(
-      `<strong>高争议品类提示（仅针对帖子品类）</strong>：本帖标题涉及 <em>${escapeHtml(postCtx.disputeAssetLabels.join(' / '))}</em>，如涉及虚拟账号或合租交易，建议提前明确质保条款并走官方中介。`
+      `<strong>交易辅助提醒</strong>：${detailParts.join('；')}。建议点进主页核查历史发帖，大额交易优先走官方认证中介。`
     );
   }
 
@@ -581,7 +581,7 @@ export function renderOpBanners(
   banner.innerHTML = `
     <div class="nsr-banner-title">NodeSeek User Radar · 客观数据提示</div>
     ${alerts.map((a) => `<div>${a}</div>`).join('')}
-    <div class="nsr-banner-meta">注：基于公开资料与公开 RSS 主题帖归档统计（不含回帖），仅供参考，不构成信用担保或负面定性。</div>
+    <div class="nsr-banner-meta">注：L2 仅统计 2026-02-05 起进入公开 RSS 的主题帖（不含权限/私有帖及回帖），仅供参考，不构成信用担保或负面定性。</div>
   `;
   insertBeforeContent(banner);
 }

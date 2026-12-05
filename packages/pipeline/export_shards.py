@@ -59,12 +59,12 @@ WITH base AS (
     countIf(
       pub_date >= now() - INTERVAL 180 DAY
       AND category = 'trade'
-      AND match(title, '^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*(?:收|求购|高价收|诚心收|收个|收一台|收只|收鸡|求收)')
+      AND match(title, '(?i)^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*(?:(?:高?溢价|诚心|明盘|带价|\\d+(?:\\.\\d+)?\\s*[rR元刀uU]?)\\s*)?(?:收|求购|求收)')
     ) AS buy_180d,
     countIf(
       pub_date >= now() - INTERVAL 180 DAY
       AND category = 'trade'
-      AND NOT match(title, '^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*(?:收|求购|高价收|诚心收|收个|收一台|收只|收鸡|求收)')
+      AND NOT match(title, '(?i)^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*(?:(?:高?溢价|诚心|明盘|带价|\\d+(?:\\.\\d+)?\\s*[rR元刀uU]?)\\s*)?(?:收|求购|求收)')
       AND match(title, '(?i)(?:^|[\\s【\\[])(?:出|出售|卖|转让|割爱|明盘|低价出|折价出|平价出|溢价出|出个|出一台|出一只|出鸡)|(?:明盘|带价出|剩余价值出|原油出|原邮出|push出|改邮出)')
     ) AS sell_180d,
     countIf(pub_date >= now() - INTERVAL 180 DAY AND category = 'promotion') AS promo_180d,

@@ -158,15 +158,23 @@ form.addEventListener('submit', async (ev) => {
             .join('')}</div>`
         : '';
 
+    const pct180 = rec.a180 ? Math.round((rec.t180 / rec.a180) * 100) : 0;
+    const tradeDetail =
+      rec.t180 === 0
+        ? `近 180 天交易帖：<strong>0</strong>`
+        : rec.s180 === 0 && rec.b180 === 0
+          ? `近 180 天交易帖：<strong>${rec.t180}</strong>（占同期 ${pct180}%）`
+          : `近 180 天交易帖：<strong>${rec.t180}</strong>（出 ${rec.s180} / 收 ${rec.b180}，占同期 ${pct180}%）`;
+
     resultBox.innerHTML = `
       <div style="font-size:15px;font-weight:700;margin-bottom:6px;">${escapeHtml(rec.u)} <span class="muted" style="font-weight:400;">(分片 ${shardId})</span></div>
       <div style="margin-bottom:8px;">${tagHtml}</div>
-      <div>总公开主题帖：<strong>${rec.tp}</strong> ｜ 活跃跨度：<strong>${rec.am} 个月</strong> ｜ 技术 ${rec.tc} / 测评 ${rec.rv} / 福利 ${rec.gw}</div>
-      <div>近 180 天交易帖：<strong>${rec.t180}</strong>（出 ${rec.s180} / 收 ${rec.b180}，占同期 ${rec.a180 ? Math.round((rec.t180 / rec.a180) * 100) : 0}%）</div>
-      <div>近 30 天主题帖：<strong>${rec.p30}</strong>（交易 ${rec.tr30}）｜ 此前最长静默间隔：<strong>${rec.gap} 天</strong></div>
+      <div>归档公开帖（2026-02-05 起）：<strong>${rec.tp}</strong> ｜ 活跃跨度：<strong>${rec.am} 个月</strong> ｜ 技术 ${rec.tc} / 测评 ${rec.rv} / 福利 ${rec.gw}</div>
+      <div>${tradeDetail}</div>
+      <div>近 30 天公开帖：<strong>${rec.p30}</strong>（交易 ${rec.tr30}）｜ 此前最长静默间隔：<strong>${rec.gap} 天</strong></div>
       ${reviewHtml}
       ${exposeHtml}
-      <div class="muted" style="margin-top:8px;">* 以上统计仅基于公开 RSS 主题帖归档，不含回帖，仅供参考。</div>
+      <div class="muted" style="margin-top:8px;">* 仅统计 2026-02-05 起进入公开 RSS 的主题帖（不含等级权限帖、私有帖与回帖），因此可能少于主页总发帖数，仅供参考。</div>
     `;
   } catch {
     resultBox.innerHTML = `无法读取静态分片 <code>${shardId}.json</code>（若为本地开发环境，请先运行 <code>npm run pipeline:export</code> 生成分片数据）。`;

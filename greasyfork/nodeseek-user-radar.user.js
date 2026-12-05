@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.2.1
+// @version      0.2.2
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -24,15 +24,16 @@
 "use strict";
 (() => {
   // src/l1-analyzer.ts
+  var VETERAN_EXEMPT_DAYS = 240;
   var LEVEL_DAY_THRESHOLDS = {
-    2: { high: 15, medium: 28 },
-    3: { high: 45, medium: 75 },
-    4: { high: 100, medium: 150 },
-    5: { high: 160, medium: 230 },
-    6: { high: 240, medium: 330 }
+    2: { high: 12, medium: 20 },
+    3: { high: 35, medium: 55 },
+    4: { high: 75, medium: 110 },
+    5: { high: 120, medium: 170 },
+    6: { high: 160, medium: 210 }
   };
-  var COIN_PER_DAY_THRESHOLDS = { high: 20, medium: 13 };
-  var QUALITY_EXEMPT_EXTRA_PER_ACT = 2.2;
+  var COIN_PER_DAY_THRESHOLDS = { high: 25, medium: 18 };
+  var QUALITY_EXEMPT_EXTRA_PER_ACT = 2;
   function analyzeL1(user) {
     const joinDays = user.created_at ? Math.max(1, Math.ceil((Date.now() - new Date(user.created_at).getTime()) / 864e5)) : null;
     const coin = Number(user.coin || 0);
@@ -67,26 +68,26 @@
     const estBaseCoins = 90 + Math.min(nComment, joinDays * 20) * 1 + Math.min(nPost, joinDays * 4) * 5 + joinDays * 5;
     const extraCoins = Math.max(0, coin - estBaseCoins);
     const extraPerAct = totalAct > 0 ? extraCoins / totalAct : 0;
-    const isHighQualityCreator = totalAct >= 15 && extraPerAct >= QUALITY_EXEMPT_EXTRA_PER_ACT || fans >= 30 && stardust >= 100 && dailyAct < 25;
+    const isHighQualityCreator = totalAct >= 15 && extraPerAct >= QUALITY_EXEMPT_EXTRA_PER_ACT || fans >= 25 && stardust >= 80 && dailyAct < 25;
     const reasons = [];
     let severity = "normal";
-    if (rank >= 2) {
+    if (rank >= 2 && joinDays <= VETERAN_EXEMPT_DAYS) {
       const th = LEVEL_DAY_THRESHOLDS[rank] || LEVEL_DAY_THRESHOLDS[6];
-      if (joinDays <= th.high && netCoinPerDay >= 13) {
+      if (joinDays <= th.high && netCoinPerDay >= 16) {
         severity = "high";
         reasons.push(`\u6CE8\u518C ${joinDays} \u5929\u8FBE Lv.${rank}\uFF08\u65E5\u5747\u51C0\u589E ${netCoinPerDay.toFixed(1)} \u9E21\u817F\uFF09`);
-      } else if (joinDays <= th.medium && netCoinPerDay >= 10) {
+      } else if (joinDays <= th.medium && netCoinPerDay >= 13) {
         severity = "medium";
         reasons.push(`\u6CE8\u518C ${joinDays} \u5929\u8FBE Lv.${rank}\uFF08\u65E5\u5747\u51C0\u589E ${netCoinPerDay.toFixed(1)} \u9E21\u817F\uFF09`);
       }
       if (netCoinPerDay >= COIN_PER_DAY_THRESHOLDS.high) {
         severity = "high";
-        if (!reasons.length) reasons.push(`\u65E5\u5747\u51C0\u589E ${netCoinPerDay.toFixed(1)} \u9E21\u817F`);
+        if (!reasons.length) reasons.push(`\u6CE8\u518C ${joinDays} \u5929\u65E5\u5747\u51C0\u589E ${netCoinPerDay.toFixed(1)} \u9E21\u817F`);
       } else if (netCoinPerDay >= COIN_PER_DAY_THRESHOLDS.medium && severity === "normal") {
         severity = "medium";
-        reasons.push(`\u65E5\u5747\u51C0\u589E ${netCoinPerDay.toFixed(1)} \u9E21\u817F`);
+        reasons.push(`\u6CE8\u518C ${joinDays} \u5929\u65E5\u5747\u51C0\u589E ${netCoinPerDay.toFixed(1)} \u9E21\u817F`);
       }
-      if (dailyAct >= 20 && extraPerAct < 1) {
+      if (dailyAct >= 22 && extraPerAct < 1 && severity !== "normal") {
         reasons.push(`\u65E5\u5747\u53D1\u8A00 ${dailyAct.toFixed(1)} \u6761\uFF08\u57FA\u7840\u79EF\u5206\u5360\u6BD4\u504F\u9AD8\uFF09`);
         if (severity === "medium") severity = "high";
       }
@@ -112,12 +113,6 @@
       reasons
     };
   }
-  var DISPUTE_ASSET_RULES = [
-    { label: "AI \u6210\u54C1\u53F7/\u8BA2\u9605", pattern: /(?:claude|chatgpt|gpt\s*plus|openai|codex|cursor|gemini\s*pro|copilot)\s*(?:号|账号|成品|订阅|代充|合租|拼车|pro|plus|team|max)|成品号|api\s*号/i },
-    { label: "\u62FC\u8F66/\u5408\u79DF", pattern: /拼车|合租|车位|发车|上车|家庭组/i },
-    { label: "\u7532\u9AA8\u6587/\u4E91\u8D26\u53F7", pattern: /甲骨文|龟壳|(?:oracle|gcp|aws|azure|do)\s*(?:号|账号|成品|鸡)/i },
-    { label: "\u865A\u62DF\u5361/\u4EE3\u5145", pattern: /虚拟卡|代充|代付|代开|u\s*卡|bybit|wise/i }
-  ];
   function detectPostContext() {
     const titleEl = document.querySelector("h1, .post-title, .nsk-post h1");
     const title = (titleEl?.textContent || document.title || "").trim();
@@ -127,28 +122,17 @@
     const categoryHref = categoryLink?.getAttribute("href") || "";
     const categoryText = (categoryLink?.textContent || "").trim();
     const isTradeBoard = /\/categories\/trade\b/i.test(categoryHref) || categoryText === "\u4EA4\u6613";
-    const isCarpoolBoard = /\/categories\/carpool\b/i.test(categoryHref) || categoryText === "\u62FC\u8F66";
-    const isBuyIntent = /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*(?:收|求购|高价收|诚心收|收个|收一台|收只|收鸡|求收)/i.test(
+    const isBuyIntent = /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*(?:(?:高?溢价|诚心|明盘|带价|\d+(?:\.\d+)?\s*[rR元刀uU]?)\s*)?(?:收|求购|求收)/i.test(
       title
-    ) || /(?:求购|诚心收|收一台|收一只)/.test(title);
+    ) || /(?:求购|诚心收|溢价收|高价收|收一台|收一只)/.test(title);
     const isSellIntent = !isBuyIntent && (/(?:^|[\s【\[])(?:出|出售|卖|转让|割爱|明盘|低价出|折价出|平价出|溢价出|出个|出一台|出一只|出鸡)/i.test(
       title
     ) || /(?:明盘|带价出|剩余价值出|原油出|原邮出|push出|改邮出)/i.test(title));
-    const disputeAssetLabels = [];
-    if (isTradeBoard || isCarpoolBoard || isSellIntent) {
-      for (const rule of DISPUTE_ASSET_RULES) {
-        if (rule.pattern.test(title)) {
-          disputeAssetLabels.push(rule.label);
-        }
-      }
-    }
     return {
       title,
       isTradeBoard,
       isSellIntent,
-      isBuyIntent,
-      isHighDisputeAsset: disputeAssetLabels.length > 0,
-      disputeAssetLabels
+      isBuyIntent
     };
   }
 
@@ -546,6 +530,10 @@
     .nsr-banner a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
     .nsr-review-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 10px;
       margin: 8px 0 10px;
       padding: 8px 12px;
       border-radius: 6px;
@@ -561,7 +549,8 @@
       border-color: rgba(56, 189, 248, 0.22);
       color: #bae6fd;
     }
-    .nsr-review-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; margin-right: 10px; }
+    .nsr-review-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+    .nsr-review-sep { opacity: 0.45; }
 
     /* \u8BE6\u60C5\u6D6E\u5C42 */
     .nsr-popover {
@@ -627,6 +616,14 @@
     if (n >= 1e4) return `${(n / 1e4).toFixed(1)}w`;
     if (n >= 1e3) return `${(n / 1e3).toFixed(1)}k`;
     return String(n);
+  }
+  function formatTradeLine(l2) {
+    const pct = l2.a180 ? Math.round(l2.t180 / l2.a180 * 100) : 0;
+    if (l2.t180 === 0) return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 0`;
+    if (l2.s180 === 0 && l2.b180 === 0) {
+      return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 ${l2.t180}\uFF08\u5360\u540C\u671F ${pct}%\uFF09`;
+    }
+    return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 ${l2.t180}\uFF08\u51FA ${l2.s180} / \u6536 ${l2.b180}\uFF0C\u5360\u540C\u671F ${pct}%\uFF09`;
   }
   function tradeDirText(dir) {
     if (dir === "sell") return "\u504F\u51FA";
@@ -701,9 +698,9 @@
     }
     if (l2) {
       const rssLines = [
-        `<div><strong>\u516C\u5F00 RSS \u4E3B\u9898\u5E16\u5F52\u6863\uFF08L2 \u7EDF\u8BA1\uFF09</strong></div>`,
-        `<div>\u603B\u4E3B\u9898\u5E16 ${l2.tp} \xB7 \u6D3B\u8DC3\u6708\u4EFD ${l2.am} \u4E2A\u6708 \xB7 \u6D4B\u8BC4 ${l2.rv} / \u6280\u672F ${l2.tc} / \u798F\u5229 ${l2.gw}</div>`,
-        `<div>\u8FD1 180 \u5929\u4EA4\u6613\u5E16 ${l2.t180}\uFF08\u51FA ${l2.s180} / \u6536 ${l2.b180}\uFF0C\u5360\u540C\u671F ${l2.a180 ? Math.round(l2.t180 / l2.a180 * 100) : 0}%\uFF09</div>`
+        `<div><strong>\u516C\u5F00 RSS \u5F52\u6863\uFF082026-02-05 \u8D77\uFF09</strong></div>`,
+        `<div>\u5F52\u6863\u516C\u5F00\u5E16 ${l2.tp} \xB7 \u6D3B\u8DC3 ${l2.am} \u4E2A\u6708 \xB7 \u6D4B\u8BC4 ${l2.rv} / \u6280\u672F ${l2.tc} / \u798F\u5229 ${l2.gw}</div>`,
+        `<div>${formatTradeLine(l2)}</div>`
       ];
       if (l2.tags.includes("dormant_revival")) {
         rssLines.push(
@@ -738,7 +735,7 @@
     ${pillsHtml}
     ${sections.join("")}
     <div class="nsr-popover-note">
-      * \u57FA\u4E8E\u516C\u5F00\u8D44\u6599\u4E0E\u516C\u5F00 RSS \u4E3B\u9898\u5E16\u5F52\u6863\uFF08\u4E0D\u542B\u56DE\u5E16\u4E0E\u79C1\u4FE1\uFF09\uFF0C\u4EC5\u4F9B\u6D4F\u89C8\u53C2\u8003\uFF0C\u4E0D\u6784\u6210\u4EFB\u4F55\u4FE1\u7528\u62C5\u4FDD\u6216\u8D1F\u9762\u5B9A\u6027\u3002
+      * L2 \u4EC5\u7EDF\u8BA1 2026-02-05 \u8D77\u8FDB\u5165\u516C\u5F00 RSS \u7684\u4E3B\u9898\u5E16\uFF08\u4E0D\u542B\u6743\u9650/\u79C1\u6709\u5E16\u53CA\u56DE\u5E16\uFF09\uFF0C\u4EC5\u4F9B\u6D4F\u89C8\u53C2\u8003\uFF0C\u4E0D\u6784\u6210\u4EFB\u4F55\u4FE1\u7528\u62C5\u4FDD\u6216\u8D1F\u9762\u5B9A\u6027\u3002
     </div>
   `;
     pop.querySelector(".nsr-popover-close")?.addEventListener("click", closePopover);
@@ -813,8 +810,8 @@
       bar.className = "nsr-review-bar";
       const links = l2.rr.map(
         (r) => `<a href="/post-${safePostId(r.id)}-1" target="_blank" rel="noopener">[${escapeHtml(r.d)}] ${escapeHtml(r.t)}</a>`
-      ).join("");
-      bar.innerHTML = `<strong>\u9644\uFF1A\u4F5C\u8005\u8FD1\u671F\u516C\u5F00\u6D4B\u8BC4</strong>\uFF08\u4FBF\u6377\u53C2\u8003\uFF09\uFF1A${links}`;
+      ).join('<span class="nsr-review-sep">\uFF5C</span>');
+      bar.innerHTML = `<span><strong>\u9644\uFF1A\u4F5C\u8005\u8FD1\u671F\u516C\u5F00\u6D4B\u8BC4</strong>\uFF08\u4FBF\u6377\u53C2\u8003\uFF09\uFF1A</span>${links}`;
       insertBeforeContent(bar);
     }
     const alerts = [];
@@ -830,27 +827,14 @@
     }
     const isFast = l1 && l1.severity !== "normal";
     const isRevival = Boolean(l2?.tags.includes("dormant_revival"));
-    if ((isFast || isRevival) && (postCtx2.isTradeBoard || postCtx2.isSellIntent)) {
-      if (postCtx2.isBuyIntent) {
-        if (tone === "info") tone = "info";
-        alerts.push(
-          `<strong>\u6536\u8D2D\u5E16\u63D0\u793A</strong>\uFF1A\u697C\u4E3B\u8D26\u53F7\u8FD1\u671F\u6210\u957F\u8F83\u5FEB\u6216\u957F\u671F\u9759\u9ED8\u540E\u6062\u590D\u53D1\u5E16\uFF1B\u5F53\u524D\u4E3A\u6536\u8D2D\u573A\u666F\uFF0C\u53EF\u6B63\u5E38\u8BC4\u4F30\uFF0C\u4ECD\u8BF7\u6CE8\u610F\u5148\u9E21/\u5148\u6B3E\u987A\u5E8F\u3002`
-        );
-      } else {
-        if (l1?.severity === "high") tone = "high";
-        else if (tone !== "high") tone = "medium";
-        const detailParts = [];
-        if (isFast && l1) detailParts.push(`Lv.${l1.rank} / \u6CE8\u518C ${l1.joinDays} \u5929 / \u65E5\u5747\u51C0\u589E ${l1.netCoinPerDay.toFixed(1)} \u9E21\u817F`);
-        if (isRevival && l2) detailParts.push(`\u6B64\u524D ${l2.gap} \u5929\u65E0\u516C\u5F00\u4E3B\u9898\u5E16\uFF0C\u8FD1 30 \u5929\u65B0\u589E ${l2.p30} \u5E16`);
-        alerts.push(
-          `<strong>\u4EA4\u6613\u8F85\u52A9\u63D0\u9192</strong>\uFF1A${detailParts.join("\uFF1B")}\u3002\u5EFA\u8BAE\u70B9\u8FDB\u4E3B\u9875\u6838\u67E5\u5386\u53F2\u53D1\u5E16\uFF0C\u5927\u989D\u4EA4\u6613\u4F18\u5148\u8D70\u5B98\u65B9\u8BA4\u8BC1\u4E2D\u4ECB\u3002`
-        );
-      }
-    }
-    if (postCtx2.isHighDisputeAsset) {
-      if (tone === "info") tone = "medium";
+    if ((isFast || isRevival) && !postCtx2.isBuyIntent && (postCtx2.isTradeBoard || postCtx2.isSellIntent)) {
+      if (l1?.severity === "high") tone = "high";
+      else if (tone !== "high") tone = "medium";
+      const detailParts = [];
+      if (isFast && l1) detailParts.push(`Lv.${l1.rank} / \u6CE8\u518C ${l1.joinDays} \u5929 / \u65E5\u5747\u51C0\u589E ${l1.netCoinPerDay.toFixed(1)} \u9E21\u817F`);
+      if (isRevival && l2) detailParts.push(`\u6B64\u524D ${l2.gap} \u5929\u65E0\u516C\u5F00\u4E3B\u9898\u5E16\uFF0C\u8FD1 30 \u5929\u65B0\u589E ${l2.p30} \u5E16`);
       alerts.push(
-        `<strong>\u9AD8\u4E89\u8BAE\u54C1\u7C7B\u63D0\u793A\uFF08\u4EC5\u9488\u5BF9\u5E16\u5B50\u54C1\u7C7B\uFF09</strong>\uFF1A\u672C\u5E16\u6807\u9898\u6D89\u53CA <em>${escapeHtml(postCtx2.disputeAssetLabels.join(" / "))}</em>\uFF0C\u5982\u6D89\u53CA\u865A\u62DF\u8D26\u53F7\u6216\u5408\u79DF\u4EA4\u6613\uFF0C\u5EFA\u8BAE\u63D0\u524D\u660E\u786E\u8D28\u4FDD\u6761\u6B3E\u5E76\u8D70\u5B98\u65B9\u4E2D\u4ECB\u3002`
+        `<strong>\u4EA4\u6613\u8F85\u52A9\u63D0\u9192</strong>\uFF1A${detailParts.join("\uFF1B")}\u3002\u5EFA\u8BAE\u70B9\u8FDB\u4E3B\u9875\u6838\u67E5\u5386\u53F2\u53D1\u5E16\uFF0C\u5927\u989D\u4EA4\u6613\u4F18\u5148\u8D70\u5B98\u65B9\u8BA4\u8BC1\u4E2D\u4ECB\u3002`
       );
     }
     if (alerts.length === 0) return;
@@ -859,7 +843,7 @@
     banner.innerHTML = `
     <div class="nsr-banner-title">NodeSeek User Radar \xB7 \u5BA2\u89C2\u6570\u636E\u63D0\u793A</div>
     ${alerts.map((a) => `<div>${a}</div>`).join("")}
-    <div class="nsr-banner-meta">\u6CE8\uFF1A\u57FA\u4E8E\u516C\u5F00\u8D44\u6599\u4E0E\u516C\u5F00 RSS \u4E3B\u9898\u5E16\u5F52\u6863\u7EDF\u8BA1\uFF08\u4E0D\u542B\u56DE\u5E16\uFF09\uFF0C\u4EC5\u4F9B\u53C2\u8003\uFF0C\u4E0D\u6784\u6210\u4FE1\u7528\u62C5\u4FDD\u6216\u8D1F\u9762\u5B9A\u6027\u3002</div>
+    <div class="nsr-banner-meta">\u6CE8\uFF1AL2 \u4EC5\u7EDF\u8BA1 2026-02-05 \u8D77\u8FDB\u5165\u516C\u5F00 RSS \u7684\u4E3B\u9898\u5E16\uFF08\u4E0D\u542B\u6743\u9650/\u79C1\u6709\u5E16\u53CA\u56DE\u5E16\uFF09\uFF0C\u4EC5\u4F9B\u53C2\u8003\uFF0C\u4E0D\u6784\u6210\u4FE1\u7528\u62C5\u4FDD\u6216\u8D1F\u9762\u5B9A\u6027\u3002</div>
   `;
     insertBeforeContent(banner);
   }

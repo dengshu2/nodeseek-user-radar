@@ -66,8 +66,6 @@ export interface PostContext {
   isTradeBoard: boolean;
   isSellIntent: boolean;
   isBuyIntent: boolean;
-  isHighDisputeAsset: boolean;
-  disputeAssetLabels: string[];
 }
 
 export interface RadarConfig {
