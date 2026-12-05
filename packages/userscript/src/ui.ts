@@ -62,9 +62,11 @@ export function injectStyles(): void {
     }
     .nsr-dot--positive { background: #10b981; opacity: 0.7; }
     .nsr-dot--info { background: #0ea5e9; opacity: 0.72; }
+    .nsr-dot--warn { background: #d97706; opacity: 0.78; }
     .nsr-dot--high { background: #e11d48; opacity: 0.88; }
     .dark-layout .nsr-dot--positive { background: #34d399; opacity: 0.68; }
     .dark-layout .nsr-dot--info { background: #38bdf8; opacity: 0.72; }
+    .dark-layout .nsr-dot--warn { background: #fbbf24; opacity: 0.78; }
     .dark-layout .nsr-dot--high { background: #fb7185; opacity: 0.88; }
 
     /* 详情浮层内的小胶囊（仅在主动点击展开时出现） */
@@ -195,7 +197,7 @@ function tradeDirText(dir?: 'sell' | 'buy' | 'both'): string {
 
 interface PillSpec {
   text: string;
-  tone: 'positive' | 'info' | 'high';
+  tone: 'positive' | 'info' | 'warn' | 'high';
 }
 
 function collectPills(
@@ -216,9 +218,9 @@ function collectPills(
     pills.push({ text: `曝光提及(${l2!.exp!.length})`, tone: 'high' });
   }
 
-  // 2. L1 成长较快（仅在交易区未结单出售帖内联展示，日常/收购帖零打扰；浮层内始终完整呈现）
+  // 2. L1 成长较快（仅在交易/拼车区未结单出售/发车帖内联展示，采用温和琥珀微点+中性灰字，红色仅留给曝光提及）
   if (allowFastInline && l1 && l1.severity === 'fast') {
-    pills.push({ text: '成长较快', tone: 'high' });
+    pills.push({ text: '成长较快', tone: 'warn' });
   }
 
   // 3. 交易高频（仅在交易/拼车场景内联展示，日常刷帖更清爽）

@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.3.5
+// @version      0.3.6
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -457,9 +457,11 @@
     }
     .nsr-dot--positive { background: #10b981; opacity: 0.7; }
     .nsr-dot--info { background: #0ea5e9; opacity: 0.72; }
+    .nsr-dot--warn { background: #d97706; opacity: 0.78; }
     .nsr-dot--high { background: #e11d48; opacity: 0.88; }
     .dark-layout .nsr-dot--positive { background: #34d399; opacity: 0.68; }
     .dark-layout .nsr-dot--info { background: #38bdf8; opacity: 0.72; }
+    .dark-layout .nsr-dot--warn { background: #fbbf24; opacity: 0.78; }
     .dark-layout .nsr-dot--high { background: #fb7185; opacity: 0.88; }
 
     /* \u8BE6\u60C5\u6D6E\u5C42\u5185\u7684\u5C0F\u80F6\u56CA\uFF08\u4EC5\u5728\u4E3B\u52A8\u70B9\u51FB\u5C55\u5F00\u65F6\u51FA\u73B0\uFF09 */
@@ -588,7 +590,7 @@
       pills.push({ text: `\u66DD\u5149\u63D0\u53CA(${l2.exp.length})`, tone: "high" });
     }
     if (allowFastInline && l1 && l1.severity === "fast") {
-      pills.push({ text: "\u6210\u957F\u8F83\u5FEB", tone: "high" });
+      pills.push({ text: "\u6210\u957F\u8F83\u5FEB", tone: "warn" });
     }
     if (isTradeContext && l2?.tags.includes("high_freq_trade")) {
       pills.push({ text: `\u4EA4\u6613\u9AD8\u9891${tradeDirText(l2.tdir)}`, tone: "info" });
