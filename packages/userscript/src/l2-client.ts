@@ -1,0 +1,203 @@
+import { fnv1aShard } from './hash';
+import type { L1UserInfo, RadarConfig, RssUserRecord } from './types';
+
+declare function GM_getValue<T>(key: string, fallback: T): T;
+declare function GM_setValue(key: string, value: unknown): void;
+declare function GM_xmlhttpRequest(details: {
+  method: 'GET';
+  url: string;
+  timeout?: number;
+  onload?: (res: { status: number; responseText: string }) => void;
+  onerror?: () => void;
+  ontimeout?: () => void;
+}): void;
+
+const L1_CACHE_KEY = 'ns_radar_l1_cache_v1';
+
+interface CacheEntry<T> {
+  ts: number;
+  data: T;
+}
+
+class LocalL1Cache {
+  private mem: Record<string, CacheEntry<L1UserInfo>> | null = null;
+  constructor(private ttlMs: number) {}
+
+  private load(): Record<string, CacheEntry<L1UserInfo>> {
+    if (this.mem) return this.mem;
+    try {
+      this.mem = JSON.parse(GM_getValue<string>(L1_CACHE_KEY, '{}') || '{}');
+    } catch {
+      this.mem = {};
+    }
+    return this.mem!;
+  }
+
+  get(uid: string): L1UserInfo | null {
+    const store = this.load();
+    const entry = store[uid];
+    if (!entry) return null;
+    if (Date.now() - entry.ts > this.ttlMs) {
+      delete store[uid];
+      this.persist();
+      return null;
+    }
+    return entry.data;
+  }
+
+  set(uid: string, data: L1UserInfo): void {
+    const store = this.load();
+    store[uid] = { ts: Date.now(), data };
+    const keys = Object.keys(store);
+    if (keys.length > 600) {
+      keys
+        .sort((a, b) => store[a].ts - store[b].ts)
+        .slice(0, 150)
+        .forEach((k) => delete store[k]);
+    }
+    this.persist();
+  }
+
+  clear(): void {
+    this.mem = {};
+    GM_setValue(L1_CACHE_KEY, '{}');
+  }
+
+  private persist(): void {
+    try {
+      GM_setValue(L1_CACHE_KEY, JSON.stringify(this.mem));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+}
+
+export class RadarDataClient {
+  private l1Cache: LocalL1Cache;
+  private l1Inflight = new Map<string, Promise<L1UserInfo | null>>();
+  private l1Queue: Promise<unknown> = Promise.resolve();
+  private lastL1ReqAt = 0;
+
+  // L2 静态分片按 shardId ('00'..'ff') 内存缓存（单次会话最多拉取极少分片，每片 ~15KB）
+  private shardCache = new Map<string, Record<string, RssUserRecord> | null>();
+  private shardInflight = new Map<string, Promise<Record<string, RssUserRecord> | null>>();
+
+  constructor(private config: RadarConfig) {
+    this.l1Cache = new LocalL1Cache(config.cacheTtlMs);
+  }
+
+  clearCache(): void {
+    this.l1Cache.clear();
+    this.shardCache.clear();
+  }
+
+  fetchL1(uid: string): Promise<L1UserInfo | null> {
+    const cached = this.l1Cache.get(uid);
+    if (cached) return Promise.resolve(cached);
+    const existing = this.l1Inflight.get(uid);
+    if (existing) return existing;
+
+    const task = this.l1Queue.then(async (): Promise<L1UserInfo | null> => {
+      const wait = Math.max(0, this.config.requestIntervalMs - (Date.now() - this.lastL1ReqAt));
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      this.lastL1ReqAt = Date.now();
+
+      try {
+        const resp = await fetch(`/api/account/getInfo/${encodeURIComponent(uid)}`, {
+          method: 'GET',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json' },
+        });
+        if (!resp.ok) return null;
+        const json = await resp.json();
+        if (json?.success && json?.detail) {
+          const detail: L1UserInfo = {
+            created_at: json.detail.created_at,
+            coin: Number(json.detail.coin || 0),
+            stardust: Number(json.detail.stardust || 0),
+            nPost: Number(json.detail.nPost || 0),
+            nComment: Number(json.detail.nComment || 0),
+            fans: Number(json.detail.fans || 0),
+            follows: Number(json.detail.follows || 0),
+            rank: typeof json.detail.rank === 'number' ? json.detail.rank : undefined,
+          };
+          this.l1Cache.set(uid, detail);
+          return detail;
+        }
+        return null;
+      } catch {
+        return null;
+      } finally {
+        this.l1Inflight.delete(uid);
+      }
+    });
+
+    this.l1Inflight.set(uid, task);
+    this.l1Queue = task.catch(() => {});
+    return task;
+  }
+
+  async fetchL2(username: string): Promise<RssUserRecord | null> {
+    if (!this.config.enableRssEnrichment || !this.config.dataBaseUrl) {
+      return null;
+    }
+    const clean = username.trim().toLowerCase();
+    if (!clean) return null;
+
+    const shardId = fnv1aShard(clean);
+    const shard = await this.fetchShard(shardId);
+    if (!shard) return null;
+    return shard[clean] ?? null;
+  }
+
+  private fetchShard(shardId: string): Promise<Record<string, RssUserRecord> | null> {
+    if (this.shardCache.has(shardId)) {
+      return Promise.resolve(this.shardCache.get(shardId) ?? null);
+    }
+    const existing = this.shardInflight.get(shardId);
+    if (existing) return existing;
+
+    const base = this.config.dataBaseUrl.replace(/\/+$/, '');
+    const url = `${base}/shards/${shardId}.json`;
+
+    const promise = new Promise<Record<string, RssUserRecord> | null>((resolve) => {
+      try {
+        GM_xmlhttpRequest({
+          method: 'GET',
+          url,
+          timeout: 5000,
+          onload: (res) => {
+            if (res.status >= 200 && res.status < 300) {
+              try {
+                const parsed = JSON.parse(res.responseText) as Record<string, RssUserRecord>;
+                this.shardCache.set(shardId, parsed);
+                resolve(parsed);
+                return;
+              } catch {
+                // fall through
+              }
+            }
+            this.shardCache.set(shardId, null);
+            resolve(null);
+          },
+          onerror: () => {
+            this.shardCache.set(shardId, null);
+            resolve(null);
+          },
+          ontimeout: () => {
+            this.shardCache.set(shardId, null);
+            resolve(null);
+          },
+        });
+      } catch {
+        this.shardCache.set(shardId, null);
+        resolve(null);
+      }
+    }).finally(() => {
+      this.shardInflight.delete(shardId);
+    });
+
+    this.shardInflight.set(shardId, promise);
+    return promise;
+  }
+}

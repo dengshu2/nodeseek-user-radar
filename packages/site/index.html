@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NodeSeek User Radar — 公开 RSS 画像与规则白皮书</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="container">
+        <div class="badge-top">开源透明 · 公开 RSS 主题帖归档 · 零后端追踪</div>
+        <h1>NodeSeek User Radar</h1>
+        <p class="subtitle">
+          面向 NodeSeek 社区的轻量级油猴辅助脚本与公开数据透明门户。<br />
+          <strong>只呈现可核验的客观统计事实与原帖直达，不下价值定性结论。</strong>
+        </p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#install">安装油猴脚本</a>
+          <a class="btn btn-secondary" href="#self-check">单用户自检查询</a>
+          <a class="btn btn-ghost" href="#rules">查看规则白皮书</a>
+        </div>
+        <div class="disclaimer-box">
+          <strong>数据来源与边界声明：</strong>
+          历史统计数据完全来源于 NodeSeek 官方公开 RSS 主题帖归档（不含回帖、不含私信、不含非公开板块），存在定时同步延迟；所有标签与统计数字<strong>仅供浏览参考，不构成任何信用担保、交易背书或负面指控</strong>。大额交易请务必走官方认证中介。
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <section id="stats" class="card">
+        <h2>一、归档数据实时状态</h2>
+        <div id="stats-grid" class="stats-grid">
+          <div class="stat-item"><span class="stat-label">加载中...</span></div>
+        </div>
+        <p id="stats-footnote" class="muted"></p>
+      </section>
+
+      <section id="self-check" class="card">
+        <h2>二、单用户自检查询（透明复核）</h2>
+        <p class="muted">
+          输入任意 NodeSeek 用户名，查看该账号在当前公开 RSS 归档中命中的客观统计与标签说明（前端直接按 FNV-1a 哈希拉取静态分片，不经过任何追踪服务器；本页不提供全站负面榜单或整表导出）。
+        </p>
+        <form id="lookup-form" class="lookup-form">
+          <input
+            id="lookup-input"
+            type="text"
+            placeholder="输入用户名，例如 demo_trader 或 demo_creator"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn btn-primary">查询统计</button>
+        </form>
+        <div id="lookup-result" class="lookup-result hidden"></div>
+      </section>
+
+      <section id="rules" class="card">
+        <h2>三、标签规则白皮书（单一事实源）</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>标签名称</th>
+                <th>类型 / 来源</th>
+                <th>客观触发口径</th>
+                <th>防误伤与设计说明</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="tag tag-pos">⏳ 长期稳定活跃</span></td>
+                <td>正向 · L2 (RSS)</td>
+                <td>归档期内跨 ≥ 6 个自然月均有公开主题帖</td>
+                <td>仅陈述长期持续发帖事实，不代表绝对安全担保</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-pos">📚 测评/技术活跃</span></td>
+                <td>正向 · L2 (RSS)</td>
+                <td><code>tech+dev ≥ 5</code> 或 <code>review ≥ 5</code></td>
+                <td>快速识别社区内容贡献者，与交易风险完全解耦</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-pos">🎁 福利分享</span></td>
+                <td>正向 · L2 (RSS)</td>
+                <td>历史抽奖 / 免费送类主题帖 ≥ 3 篇</td>
+                <td>展示正向社区互动</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-info">📊 附：作者近期测评</span></td>
+                <td>便捷 · L2 (RSS)</td>
+                <td>交易帖作者近 30 天内发过公开 <code>review</code> 帖</td>
+                <td>纯正向信息直达胶囊，绝不混入警告横幅，不做动机审判</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-info">🔁 交易高频</span></td>
+                <td>中性 · L2 (RSS)</td>
+                <td>近 180 天 <code>trade ≥ 20</code> 且占同期主题帖 ≥ 50%</td>
+                <td>标注买卖方向（偏出售/偏收购/双边）；自动排除官方推广与低占比折腾玩家</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-warn">⚡ 成长较快</span></td>
+                <td>提示 · L1 (本地)</td>
+                <td>Lv.2+ 且注册天数低于同级参考线或日均净增 ≥ 11 鸡腿</td>
+                <td>内置干货获赞豁免降级；交易区区分出售帖（强提醒）与收购帖（温和提示）</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-warn">🔄 长期静默后活跃</span></td>
+                <td>提示 · L2 (RSS)</td>
+                <td>历史公开主题帖断档 ≥ 180 天，近 30 天新增 ≥ 3 帖或 ≥ 2 交易帖</td>
+                <td>明确备注“RSS 不含回帖，对方可能一直潜水回复”</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-high">📌 曝光板有提及</span></td>
+                <td>提示 · L2 (RSS)</td>
+                <td><code>expose</code> 剔除水贴/AI 举报及邮箱/TG 噪音后精确匹配站内作者</td>
+                <td><strong>绝不定性为骗子</strong>，强制附原帖链接并注明含纠纷/澄清/误提及</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-warn">🧩 高争议品类提示</span></td>
+                <td>帖子级 · L1 (本地)</td>
+                <td>交易/拼车标题命中 AI 成品号、拼车、甲骨文、虚拟卡/代充</td>
+                <td>仅打在帖子品类上，不针对个人，提醒明确质保并走中介</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="install" class="card">
+        <h2>四、安装方式与反馈渠道</h2>
+        <ol class="steps">
+          <li>安装浏览器扩展 <strong>Tampermonkey（篡改猴）</strong>。</li>
+          <li>安装本仓库构建产物 <code>packages/userscript/dist/nodeseek-user-radar.user.js</code>。</li>
+          <li>
+            脚本默认支持<strong>纯本地模式</strong>（零外部请求，仅靠 NodeSeek 站内公开 <code>getInfo</code>）；在油猴菜单中填入本展示站的 <code>/data</code> 地址即可开启公开 RSS 静态分片增强。
+          </li>
+          <li>如发现规则阈值不合理、明显误标或曝光帖已和解，欢迎通过 GitHub Issues 提交反馈。</li>
+        </ol>
+      </section>
+
+      <section id="credits" class="card">
+        <h2>五、致谢与参考</h2>
+        <ul class="steps">
+          <li><strong>需求灵感</strong>：感谢 NodeSeek 坛友 <code>@是芙芙呀</code> 在《我来给论坛提个被人打死的建议》一帖中提出的“关注短时间快速升级 + 区分出售与收购场景”的核心想法。</li>
+          <li><strong>社区参考</strong>：感谢 <code>Nodeseek Pro</code>、<code>NodeSeek++</code> 在防风控串行队列与创作者防误伤模型方面的开源实践启发，以及社区同类插件在楼层顶部资料栏展示思路上的启发（本项目全部源码独立重写并遵循 MIT 协议）。</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container">
+        NodeSeek User Radar · MIT License · 开源透明、仅基于公开数据、仅供浏览参考
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

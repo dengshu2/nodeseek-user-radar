@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+.env.local
+__pycache__/
+*.pyc
+packages/site/public/data/shards/
+packages/site/public/data/meta.json
+packages/pipeline/output/

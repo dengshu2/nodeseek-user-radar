@@ -1,0 +1,18 @@
+{
+  "name": "nodeseek-user-radar",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NodeSeek 公开 RSS 行为画像与交易辅助雷达（油猴脚本 + 静态分片数据管线 + 透明展示站）",
+  "workspaces": [
+    "packages/userscript",
+    "packages/site"
+  ],
+  "scripts": {
+    "build:userscript": "npm --workspace=packages/userscript run build",
+    "build:site": "npm --workspace=packages/site run build",
+    "dev:site": "npm --workspace=packages/site run dev",
+    "build": "npm run build:userscript && npm run build:site",
+    "pipeline:export": "python3 packages/pipeline/export_shards.py --out packages/site/public/data"
+  },
+  "license": "MIT"
+}
