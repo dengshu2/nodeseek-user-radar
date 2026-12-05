@@ -51,6 +51,15 @@ WITH base AS (
     uniqExact(toYYYYMM(pub_date)) AS active_months,
     countIf(category IN ('tech', 'dev')) AS tech_posts,
     countIf(category = 'review') AS review_posts,
+    if(
+      countIf(category IN ('tech', 'dev', 'review')) >= 2,
+      dateDiff(
+        'day',
+        minIf(pub_date, category IN ('tech', 'dev', 'review')),
+        maxIf(pub_date, category IN ('tech', 'dev', 'review'))
+      ),
+      0
+    ) AS creator_span_days,
     countIf(
       match(title, '抽奖|送鸡|免费送|抽个|抽一台|送出')
       AND NOT match(title, '^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*求')
@@ -104,6 +113,7 @@ SELECT
   b.active_months AS active_months,
   b.tech_posts AS tech_posts,
   b.review_posts AS review_posts,
+  b.creator_span_days AS creator_span_days,
   b.giveaway_posts AS giveaway_posts,
   b.total_180d AS total_180d,
   b.trade_180d AS trade_180d,
@@ -202,6 +212,7 @@ def build_compact_record(
     active_months = int(row["active_months"])
     tech_posts = int(row["tech_posts"])
     review_posts = int(row["review_posts"])
+    creator_span_days = int(row.get("creator_span_days", 0))
     giveaway_posts = int(row["giveaway_posts"])
     total_180d = int(row["total_180d"])
     trade_180d = int(row["trade_180d"])
@@ -217,10 +228,10 @@ def build_compact_record(
     # 1. 官方推广账号（仅用于内部排除“交易高频”，不在前台展示标签）
     is_promo = promo_180d >= 2
 
-    # 2. 正向标签
+    # 2. 正向标签（测评/技术需满足首尾跨度 >= 30 天，防止短期突击水帖）
     if active_months >= 6:
         tags.append("stable_active")
-    if tech_posts >= 5 or review_posts >= 5:
+    if (tech_posts >= 5 or review_posts >= 5) and creator_span_days >= 30:
         tags.append("content_creator")
 
     # 3. 交易高频（中性画像，排除官方推广号）

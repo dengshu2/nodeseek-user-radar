@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.3.7
+// @version      0.3.8
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -568,26 +568,23 @@
     if (dir === "both") return "\xB7\u53CC\u8FB9";
     return "";
   }
-  function collectPills(l1, l2, postCtx2) {
+  function collectPills(l1, l2) {
     const pills = [];
     const isAdmin = Boolean(l1?.isAdmin);
     const hasExpose = !isAdmin && Boolean(l2?.exp && l2.exp.length > 0);
-    const isTradeContext = postCtx2 ? postCtx2.isTradeBoard || postCtx2.isSellIntent : true;
-    const allowFastInline = postCtx2 ? isTradeContext && !postCtx2.isBuyIntent && !postCtx2.isClosedTrade : true;
-    const showExpose = isTradeContext && hasExpose;
-    if (showExpose) {
+    if (hasExpose) {
       pills.push({ text: `\u66DD\u5149\u8BB0\u5F55(${l2.exp.length})`, tone: "warn" });
     }
-    if (allowFastInline && l1 && l1.severity === "fast") {
+    if (l1 && l1.severity === "fast") {
       pills.push({ text: "\u6210\u957F\u8F83\u5FEB", tone: "warn" });
     }
-    if (isTradeContext && l2?.tags.includes("high_freq_trade")) {
+    if (l2?.tags.includes("high_freq_trade")) {
       pills.push({ text: `\u4EA4\u6613\u9AD8\u9891${tradeDirText(l2.tdir)}`, tone: "info" });
     }
     if (l2?.tags.includes("content_creator")) {
       pills.push({ text: "\u6D4B\u8BC4/\u6280\u672F", tone: "positive" });
     }
-    if (!showExpose && l2?.tags.includes("stable_active")) {
+    if (!hasExpose && l2?.tags.includes("stable_active")) {
       pills.push({ text: "\u957F\u671F\u6D3B\u8DC3", tone: "positive" });
     }
     return pills;
@@ -694,7 +691,7 @@
     if (!metaInfo) return;
     const host = metaInfo.querySelector(".content-info") || linkEl.closest(".author-info");
     if (!host) return;
-    const pills = collectPills(l1, l2, postCtx2);
+    const pills = collectPills(l1, l2);
     if ((!showStatsChip || !l1) && pills.length === 0) return;
     let container = host.querySelector(":scope > .nsr-meta");
     if (!container) {

@@ -190,38 +190,33 @@ interface PillSpec {
 
 function collectPills(
   l1: L1Analysis | null,
-  l2: RssUserRecord | null,
-  postCtx?: PostContext
+  l2: RssUserRecord | null
 ): PillSpec[] {
   const pills: PillSpec[] = [];
   const isAdmin = Boolean(l1?.isAdmin);
   const hasExpose = !isAdmin && Boolean(l2?.exp && l2.exp.length > 0);
-  const isTradeContext = postCtx ? postCtx.isTradeBoard || postCtx.isSellIntent : true;
-  const allowFastInline = postCtx
-    ? isTradeContext && !postCtx.isBuyIntent && !postCtx.isClosedTrade
-    : true;
-  const showExpose = isTradeContext && hasExpose;
 
-  // 1. 曝光板记录（仅在交易/拼车场景内联展示，采用温和琥珀微点+中性灰字；日常区不外显，点开浮层可查）
-  if (showExpose) {
+  // 全站常规帖子统一展示行内中性微标签（无边框、零红字、4.5px 低饱和微点，顶部横幅仍仅限交易/拼车场景）
+  // 1. 曝光板记录（温和琥珀微点+中性灰字，管理员自动豁免）
+  if (hasExpose) {
     pills.push({ text: `曝光记录(${l2!.exp!.length})`, tone: 'warn' });
   }
 
-  // 2. L1 成长较快（仅在交易/拼车区未结单出售/发车帖内联展示，温和琥珀微点+中性灰字）
-  if (allowFastInline && l1 && l1.severity === 'fast') {
+  // 2. L1 成长较快（温和琥珀微点+中性灰字；老号/高获赞创作者/管理员已在 L1 侧豁免）
+  if (l1 && l1.severity === 'fast') {
     pills.push({ text: '成长较快', tone: 'warn' });
   }
 
-  // 3. 交易高频（仅在交易/拼车场景内联展示，日常刷帖更清爽）
-  if (isTradeContext && l2?.tags.includes('high_freq_trade')) {
+  // 3. 交易高频（中性蓝点，标注买卖方向）
+  if (l2?.tags.includes('high_freq_trade')) {
     pills.push({ text: `交易高频${tradeDirText(l2.tdir)}`, tone: 'info' });
   }
 
-  // 4. 正向标签（交易场景下若同时展示了曝光记录，暂不展示“长期活跃”以免误导）
+  // 4. 正向标签（若有曝光记录，暂不展示“长期活跃”以免误导）
   if (l2?.tags.includes('content_creator')) {
     pills.push({ text: '测评/技术', tone: 'positive' });
   }
-  if (!showExpose && l2?.tags.includes('stable_active')) {
+  if (!hasExpose && l2?.tags.includes('stable_active')) {
     pills.push({ text: '长期活跃', tone: 'positive' });
   }
 
@@ -368,7 +363,7 @@ export function renderInlineBadges(
     (linkEl.closest('.author-info') as HTMLElement | null);
   if (!host) return;
 
-  const pills = collectPills(l1, l2, postCtx);
+  const pills = collectPills(l1, l2);
   if ((!showStatsChip || !l1) && pills.length === 0) return;
 
   let container = host.querySelector<HTMLElement>(':scope > .nsr-meta');
