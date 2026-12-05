@@ -9,7 +9,7 @@ export function injectStyles(): void {
       to { opacity: 1; }
     }
 
-    /* 统一同行微胶囊组：极简中性低对比度，不抢正文视觉焦点，hover 时轻柔提亮 */
+    /* 统一同行微胶囊组：极简中性低对比度，无动效静默落位，不抢正文视觉焦点 */
     .nsr-cluster {
       display: inline-flex;
       flex-wrap: wrap;
@@ -19,7 +19,6 @@ export function injectStyles(): void {
       vertical-align: middle;
       opacity: 0.78;
       transition: opacity 0.16s ease;
-      animation: nsr-fade-in 0.16s ease-out;
     }
     .nsr-cluster:hover {
       opacity: 1;

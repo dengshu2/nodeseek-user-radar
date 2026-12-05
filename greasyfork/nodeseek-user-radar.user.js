@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.3.3
+// @version      0.3.4
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -212,11 +212,33 @@
     l1BackoffUntil = 0;
     l1Waiters = [];
     l1Active = 0;
-    l1MaxConcurrency = 2;
+    l1MaxConcurrency = 3;
     nextSlotAt = 0;
-    // L2 静态分片按 shardId ('00'..'ff') 内存缓存（单次会话最多拉取极少分片，每片 ~15KB）
+    // L2 静态分片按 shardId ('00'..'ff') 内存 + sessionStorage 30 分钟缓存（刷新 0ms 直出）
     shardCache = /* @__PURE__ */ new Map();
     shardInflight = /* @__PURE__ */ new Map();
+    l2SessionTtlMs = 30 * 60 * 1e3;
+    readShardSession(shardId) {
+      try {
+        const raw = sessionStorage.getItem(`nsr_l2_${shardId}`);
+        if (!raw) return void 0;
+        const parsed = JSON.parse(raw);
+        if (Date.now() - parsed.ts > this.l2SessionTtlMs) {
+          sessionStorage.removeItem(`nsr_l2_${shardId}`);
+          return void 0;
+        }
+        this.shardCache.set(shardId, parsed.data);
+        return parsed.data;
+      } catch {
+        return void 0;
+      }
+    }
+    writeShardSession(shardId, data) {
+      try {
+        sessionStorage.setItem(`nsr_l2_${shardId}`, JSON.stringify({ ts: Date.now(), data }));
+      } catch {
+      }
+    }
     async acquireL1Slot() {
       if (this.l1Active >= this.l1MaxConcurrency) {
         await new Promise((resolve) => this.l1Waiters.push(resolve));
@@ -246,7 +268,10 @@
       const clean = username.trim().toLowerCase();
       if (!clean) return null;
       const shardId = fnv1aShard(clean);
-      if (!this.shardCache.has(shardId)) return void 0;
+      if (!this.shardCache.has(shardId)) {
+        const fromSession = this.readShardSession(shardId);
+        if (fromSession === void 0) return void 0;
+      }
       const shard = this.shardCache.get(shardId);
       return shard ? shard[clean] ?? null : null;
     }
@@ -323,6 +348,10 @@
       if (this.shardCache.has(shardId)) {
         return Promise.resolve(this.shardCache.get(shardId) ?? null);
       }
+      const fromSession = this.readShardSession(shardId);
+      if (fromSession !== void 0) {
+        return Promise.resolve(fromSession);
+      }
       const existing = this.shardInflight.get(shardId);
       if (existing) return existing;
       const base = this.config.dataBaseUrl.replace(/\/+$/, "");
@@ -338,6 +367,7 @@
                 try {
                   const parsed = JSON.parse(res.responseText);
                   this.shardCache.set(shardId, parsed);
+                  this.writeShardSession(shardId, parsed);
                   resolve(parsed);
                   return;
                 } catch {
@@ -374,7 +404,7 @@
       to { opacity: 1; }
     }
 
-    /* \u7EDF\u4E00\u540C\u884C\u5FAE\u80F6\u56CA\u7EC4\uFF1A\u6781\u7B80\u4E2D\u6027\u4F4E\u5BF9\u6BD4\u5EA6\uFF0C\u4E0D\u62A2\u6B63\u6587\u89C6\u89C9\u7126\u70B9\uFF0Chover \u65F6\u8F7B\u67D4\u63D0\u4EAE */
+    /* \u7EDF\u4E00\u540C\u884C\u5FAE\u80F6\u56CA\u7EC4\uFF1A\u6781\u7B80\u4E2D\u6027\u4F4E\u5BF9\u6BD4\u5EA6\uFF0C\u65E0\u52A8\u6548\u9759\u9ED8\u843D\u4F4D\uFF0C\u4E0D\u62A2\u6B63\u6587\u89C6\u89C9\u7126\u70B9 */
     .nsr-cluster {
       display: inline-flex;
       flex-wrap: wrap;
@@ -384,7 +414,6 @@
       vertical-align: middle;
       opacity: 0.78;
       transition: opacity 0.16s ease;
-      animation: nsr-fade-in 0.16s ease-out;
     }
     .nsr-cluster:hover {
       opacity: 1;
@@ -764,97 +793,100 @@
   var config = {
     dataBaseUrl: GM_getValue("cfg_data_base_url", DEFAULT_DATA_BASE_URL) || DEFAULT_DATA_BASE_URL,
     enableRssEnrichment: GM_getValue("cfg_enable_rss", true),
-    opOnly: GM_getValue("cfg_op_only", false),
-    showTopStatsLine: GM_getValue("cfg_show_top_stats", true),
-    requestIntervalMs: 160,
+    opOnly: false,
+    showTopStatsLine: true,
+    requestIntervalMs: 0,
+    // 改由 3 并发批次间节流控制，首屏前 3 楼 0ms 并发直出
     cacheTtlMs: 12 * 60 * 60 * 1e3
   };
   injectStyles();
   var client = new RadarDataClient(config);
   var postCtx = detectPostContext();
-  var pendingRenders = /* @__PURE__ */ new Map();
-  var batchTimer = null;
-  function flushPendingRenders() {
-    batchTimer = null;
-    if (pendingRenders.size === 0) return;
-    const items = Array.from(pendingRenders.values());
-    pendingRenders.clear();
-    window.requestAnimationFrame(() => {
-      for (const it of items) {
-        renderInlineBadges(it.linkEl, it.username, it.l1, it.l2, postCtx, config.showTopStatsLine);
+  var BATCH_SIZE = 3;
+  var BATCH_DELAY_MS = 180;
+  var isBatchRunning = false;
+  var pendingQueue = [];
+  function renderEntry(entry, l1, l2) {
+    renderInlineBadges(entry.linkEl, entry.username, l1, l2, postCtx, config.showTopStatsLine);
+    if (!entry.isComment) {
+      renderOpBanners(entry.metaInfo, l1, l2, postCtx);
+    }
+  }
+  async function drainQueue() {
+    if (isBatchRunning) return;
+    isBatchRunning = true;
+    try {
+      while (pendingQueue.length > 0) {
+        const batchByUid = /* @__PURE__ */ new Map();
+        while (pendingQueue.length > 0 && batchByUid.size < BATCH_SIZE) {
+          const entry = pendingQueue.shift();
+          const list = batchByUid.get(entry.uid) || [];
+          list.push(entry);
+          batchByUid.set(entry.uid, list);
+        }
+        const tasks = Array.from(batchByUid.entries()).map(async ([uid, entries]) => {
+          const username = entries[0].username;
+          const [l1Raw, l2Rec] = await Promise.all([
+            client.fetchL1(uid),
+            client.fetchL2(username)
+          ]);
+          const l1Analysis = l1Raw ? analyzeL1(l1Raw) : null;
+          for (const e of entries) {
+            renderEntry(e, l1Analysis, l2Rec);
+          }
+        });
+        await Promise.all(tasks);
+        if (pendingQueue.length > 0) {
+          await new Promise((r) => setTimeout(r, BATCH_DELAY_MS));
+        }
       }
-    });
-  }
-  function enqueueRender(linkEl, username, l1, l2, immediate = false) {
-    if (immediate) {
-      renderInlineBadges(linkEl, username, l1, l2, postCtx, config.showTopStatsLine);
-      return;
-    }
-    pendingRenders.set(linkEl, { linkEl, username, l1, l2 });
-    if (batchTimer === null) {
-      batchTimer = window.setTimeout(flushPendingRenders, 150);
+    } finally {
+      isBatchRunning = false;
     }
   }
-  async function processAuthorLink(linkEl) {
-    if (linkEl.dataset.nsrProcessed) return;
-    linkEl.dataset.nsrProcessed = "1";
-    const metaInfo = linkEl.closest(".nsk-content-meta-info");
-    if (!metaInfo) return;
-    const isComment = linkEl.closest(".comment-item, .comments > li") !== null;
-    if (isComment && config.opOnly) return;
-    const href = linkEl.getAttribute("href") || "";
-    const match = href.match(/\/space\/(\d+)/);
-    if (!match) return;
-    const uid = match[1];
-    const username = (linkEl.textContent || "").trim();
-    const cachedL1 = client.getL1Cached(uid);
-    const cachedL2 = client.getL2Cached(username);
-    let l1Analysis = cachedL1 ? analyzeL1(cachedL1) : null;
-    let l2Record = cachedL2 === void 0 ? null : cachedL2;
-    if (l1Analysis || l2Record) {
-      enqueueRender(linkEl, username, l1Analysis, l2Record, true);
-    }
-    const l1Promise = cachedL1 ? Promise.resolve(cachedL1) : client.fetchL1(uid);
-    const l2Promise = cachedL2 !== void 0 ? Promise.resolve(cachedL2) : client.fetchL2(username);
-    const [l1Raw, l2Final] = await Promise.all([l1Promise, l2Promise]);
-    l1Analysis = l1Raw ? analyzeL1(l1Raw) : null;
-    l2Record = l2Final;
-    enqueueRender(linkEl, username, l1Analysis, l2Record, !isComment || Boolean(cachedL1));
-    if (!isComment) {
-      renderOpBanners(metaInfo, l1Analysis, l2Record, postCtx);
-    }
-  }
-  var io = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        io.unobserve(entry.target);
-        void processAuthorLink(entry.target);
-      }
-    },
-    { rootMargin: "320px 0px" }
-  );
   function scanAuthors() {
     const links = document.querySelectorAll(
       '.nsk-content-meta-info .author-info > a[href*="/space/"]'
     );
-    links.forEach((link) => {
-      if (link.dataset.nsrObserved || link.dataset.nsrProcessed) return;
-      link.dataset.nsrObserved = "1";
-      const isComment = link.closest(".comment-item, .comments > li") !== null;
-      const uid = (link.getAttribute("href") || "").match(/\/space\/(\d+)/)?.[1];
-      const hasL1Cache = Boolean(uid && client.getL1Cached(uid));
-      if (!isComment || hasL1Cache) {
-        void processAuthorLink(link);
-      } else if (!config.opOnly) {
-        io.observe(link);
+    for (const linkEl of links) {
+      if (linkEl.dataset.nsrProcessed) continue;
+      linkEl.dataset.nsrProcessed = "1";
+      const metaInfo = linkEl.closest(".nsk-content-meta-info");
+      if (!metaInfo) continue;
+      const href = linkEl.getAttribute("href") || "";
+      const match = href.match(/\/space\/(\d+)/);
+      if (!match) continue;
+      const entry = {
+        linkEl,
+        metaInfo,
+        isComment: linkEl.closest(".comment-item, .comments > li") !== null,
+        uid: match[1],
+        username: (linkEl.textContent || "").trim()
+      };
+      const cachedL1 = client.getL1Cached(entry.uid);
+      const cachedL2 = client.getL2Cached(entry.username);
+      if (cachedL1 && cachedL2 !== void 0) {
+        renderEntry(entry, analyzeL1(cachedL1), cachedL2);
+        continue;
       }
-    });
+      if (cachedL1) {
+        const l1Analysis = analyzeL1(cachedL1);
+        renderEntry(entry, l1Analysis, null);
+        void client.fetchL2(entry.username).then((l2Rec) => {
+          if (l2Rec) renderEntry(entry, l1Analysis, l2Rec);
+        });
+        continue;
+      }
+      pendingQueue.push(entry);
+    }
+    if (pendingQueue.length > 0) {
+      void drainQueue();
+    }
   }
   var scanTimer = null;
   var mo = new MutationObserver(() => {
     if (scanTimer) window.clearTimeout(scanTimer);
-    scanTimer = window.setTimeout(scanAuthors, 200);
+    scanTimer = window.setTimeout(scanAuthors, 150);
   });
   mo.observe(document.body, { childList: true, subtree: true });
   GM_registerMenuCommand(

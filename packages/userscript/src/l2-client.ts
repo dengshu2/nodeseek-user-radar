@@ -96,12 +96,37 @@ export class RadarDataClient {
   private l1BackoffUntil = 0;
   private l1Waiters: Array<() => void> = [];
   private l1Active = 0;
-  private readonly l1MaxConcurrency = 2;
+  private readonly l1MaxConcurrency = 3;
   private nextSlotAt = 0;
 
-  // L2 静态分片按 shardId ('00'..'ff') 内存缓存（单次会话最多拉取极少分片，每片 ~15KB）
+  // L2 静态分片按 shardId ('00'..'ff') 内存 + sessionStorage 30 分钟缓存（刷新 0ms 直出）
   private shardCache = new Map<string, Record<string, RssUserRecord> | null>();
   private shardInflight = new Map<string, Promise<Record<string, RssUserRecord> | null>>();
+  private readonly l2SessionTtlMs = 30 * 60 * 1000;
+
+  private readShardSession(shardId: string): Record<string, RssUserRecord> | undefined {
+    try {
+      const raw = sessionStorage.getItem(`nsr_l2_${shardId}`);
+      if (!raw) return undefined;
+      const parsed = JSON.parse(raw) as { ts: number; data: Record<string, RssUserRecord> };
+      if (Date.now() - parsed.ts > this.l2SessionTtlMs) {
+        sessionStorage.removeItem(`nsr_l2_${shardId}`);
+        return undefined;
+      }
+      this.shardCache.set(shardId, parsed.data);
+      return parsed.data;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private writeShardSession(shardId: string, data: Record<string, RssUserRecord>): void {
+    try {
+      sessionStorage.setItem(`nsr_l2_${shardId}`, JSON.stringify({ ts: Date.now(), data }));
+    } catch {
+      // ignore sessionStorage quota errors
+    }
+  }
 
   constructor(private config: RadarConfig) {
     this.l1Cache = new LocalL1Cache(config.cacheTtlMs);
@@ -141,7 +166,10 @@ export class RadarDataClient {
     const clean = username.trim().toLowerCase();
     if (!clean) return null;
     const shardId = fnv1aShard(clean);
-    if (!this.shardCache.has(shardId)) return undefined;
+    if (!this.shardCache.has(shardId)) {
+      const fromSession = this.readShardSession(shardId);
+      if (fromSession === undefined) return undefined;
+    }
     const shard = this.shardCache.get(shardId);
     return shard ? (shard[clean] ?? null) : null;
   }
@@ -225,6 +253,10 @@ export class RadarDataClient {
     if (this.shardCache.has(shardId)) {
       return Promise.resolve(this.shardCache.get(shardId) ?? null);
     }
+    const fromSession = this.readShardSession(shardId);
+    if (fromSession !== undefined) {
+      return Promise.resolve(fromSession);
+    }
     const existing = this.shardInflight.get(shardId);
     if (existing) return existing;
 
@@ -242,6 +274,7 @@ export class RadarDataClient {
               try {
                 const parsed = JSON.parse(res.responseText) as Record<string, RssUserRecord>;
                 this.shardCache.set(shardId, parsed);
+                this.writeShardSession(shardId, parsed);
                 resolve(parsed);
                 return;
               } catch {

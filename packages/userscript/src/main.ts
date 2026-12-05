@@ -12,9 +12,9 @@ const DEFAULT_DATA_BASE_URL = 'https://radar.dengshu.ovh/data';
 const config: RadarConfig = {
   dataBaseUrl: GM_getValue<string>('cfg_data_base_url', DEFAULT_DATA_BASE_URL) || DEFAULT_DATA_BASE_URL,
   enableRssEnrichment: GM_getValue<boolean>('cfg_enable_rss', true),
-  opOnly: GM_getValue<boolean>('cfg_op_only', false),
-  showTopStatsLine: GM_getValue<boolean>('cfg_show_top_stats', true),
-  requestIntervalMs: 160,
+  opOnly: false,
+  showTopStatsLine: true,
+  requestIntervalMs: 0, // 改由 3 并发批次间节流控制，首屏前 3 楼 0ms 并发直出
   cacheTtlMs: 12 * 60 * 60 * 1000,
 };
 
@@ -23,123 +23,117 @@ injectStyles();
 const client = new RadarDataClient(config);
 const postCtx = detectPostContext();
 
-// 批量合帧渲染队列：把短时间内陆续返回的多层楼合并成 1~2 波一起淡入，避免逐个蹦出的视觉割裂
-interface PendingRender {
+interface AuthorEntry {
   linkEl: HTMLElement;
+  metaInfo: HTMLElement;
+  isComment: boolean;
+  uid: string;
   username: string;
-  l1: L1Analysis | null;
-  l2: RssUserRecord | null;
 }
-const pendingRenders = new Map<HTMLElement, PendingRender>();
-let batchTimer: number | null = null;
 
-function flushPendingRenders(): void {
-  batchTimer = null;
-  if (pendingRenders.size === 0) return;
-  const items = Array.from(pendingRenders.values());
-  pendingRenders.clear();
-  window.requestAnimationFrame(() => {
-    for (const it of items) {
-      renderInlineBadges(it.linkEl, it.username, it.l1, it.l2, postCtx, config.showTopStatsLine);
+const BATCH_SIZE = 3;
+const BATCH_DELAY_MS = 180;
+let isBatchRunning = false;
+const pendingQueue: AuthorEntry[] = [];
+
+function renderEntry(entry: AuthorEntry, l1: L1Analysis | null, l2: RssUserRecord | null): void {
+  renderInlineBadges(entry.linkEl, entry.username, l1, l2, postCtx, config.showTopStatsLine);
+  if (!entry.isComment) {
+    renderOpBanners(entry.metaInfo, l1, l2, postCtx);
+  }
+}
+
+async function drainQueue(): Promise<void> {
+  if (isBatchRunning) return;
+  isBatchRunning = true;
+  try {
+    while (pendingQueue.length > 0) {
+      // 按唯一 uid 收集当前批次（每批 3 个不同用户同时并发拉取，首屏瞬间就绪）
+      const batchByUid = new Map<string, AuthorEntry[]>();
+      while (pendingQueue.length > 0 && batchByUid.size < BATCH_SIZE) {
+        const entry = pendingQueue.shift()!;
+        const list = batchByUid.get(entry.uid) || [];
+        list.push(entry);
+        batchByUid.set(entry.uid, list);
+      }
+
+      const tasks = Array.from(batchByUid.entries()).map(async ([uid, entries]) => {
+        const username = entries[0].username;
+        const [l1Raw, l2Rec] = await Promise.all([
+          client.fetchL1(uid),
+          client.fetchL2(username),
+        ]);
+        const l1Analysis = l1Raw ? analyzeL1(l1Raw) : null;
+        for (const e of entries) {
+          renderEntry(e, l1Analysis, l2Rec);
+        }
+      });
+
+      await Promise.all(tasks);
+
+      if (pendingQueue.length > 0) {
+        await new Promise((r) => setTimeout(r, BATCH_DELAY_MS));
+      }
     }
-  });
-}
-
-function enqueueRender(
-  linkEl: HTMLElement,
-  username: string,
-  l1: L1Analysis | null,
-  l2: RssUserRecord | null,
-  immediate = false
-): void {
-  if (immediate) {
-    renderInlineBadges(linkEl, username, l1, l2, postCtx, config.showTopStatsLine);
-    return;
-  }
-  pendingRenders.set(linkEl, { linkEl, username, l1, l2 });
-  if (batchTimer === null) {
-    batchTimer = window.setTimeout(flushPendingRenders, 150);
+  } finally {
+    isBatchRunning = false;
   }
 }
-
-async function processAuthorLink(linkEl: HTMLElement): Promise<void> {
-  if (linkEl.dataset.nsrProcessed) return;
-  linkEl.dataset.nsrProcessed = '1';
-
-  const metaInfo = linkEl.closest('.nsk-content-meta-info') as HTMLElement | null;
-  if (!metaInfo) return;
-
-  const isComment = linkEl.closest('.comment-item, .comments > li') !== null;
-  if (isComment && config.opOnly) return;
-
-  const href = linkEl.getAttribute('href') || '';
-  const match = href.match(/\/space\/(\d+)/);
-  if (!match) return;
-  const uid = match[1];
-  const username = (linkEl.textContent || '').trim();
-
-  // 1. 缓存命中时同步首帧渲染（刷新页面 0ms 直出）
-  const cachedL1 = client.getL1Cached(uid);
-  const cachedL2 = client.getL2Cached(username);
-  let l1Analysis: L1Analysis | null = cachedL1 ? analyzeL1(cachedL1) : null;
-  let l2Record: RssUserRecord | null = cachedL2 === undefined ? null : cachedL2;
-
-  if (l1Analysis || l2Record) {
-    enqueueRender(linkEl, username, l1Analysis, l2Record, true);
-  }
-
-  // 2. 并发拉取未命中的 L1 / L2（L1 为 2 并发温和限流，L2 为 CDN 静态分片并发拉取）
-  const l1Promise = cachedL1 ? Promise.resolve(cachedL1) : client.fetchL1(uid);
-  const l2Promise = cachedL2 !== undefined ? Promise.resolve(cachedL2) : client.fetchL2(username);
-
-  const [l1Raw, l2Final] = await Promise.all([l1Promise, l2Promise]);
-  l1Analysis = l1Raw ? analyzeL1(l1Raw) : null;
-  l2Record = l2Final;
-
-  // 楼主立即渲染，评论楼层走 150ms 批量合帧淡入，视觉更整体自然
-  enqueueRender(linkEl, username, l1Analysis, l2Record, !isComment || Boolean(cachedL1));
-
-  if (!isComment) {
-    renderOpBanners(metaInfo, l1Analysis, l2Record, postCtx);
-  }
-}
-
-const io = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      io.unobserve(entry.target);
-      void processAuthorLink(entry.target as HTMLElement);
-    }
-  },
-  { rootMargin: '320px 0px' }
-);
 
 function scanAuthors(): void {
   const links = document.querySelectorAll<HTMLElement>(
     '.nsk-content-meta-info .author-info > a[href*="/space/"]'
   );
-  links.forEach((link) => {
-    if (link.dataset.nsrObserved || link.dataset.nsrProcessed) return;
-    link.dataset.nsrObserved = '1';
 
-    const isComment = link.closest('.comment-item, .comments > li') !== null;
-    const uid = (link.getAttribute('href') || '').match(/\/space\/(\d+)/)?.[1];
-    const hasL1Cache = Boolean(uid && client.getL1Cached(uid));
+  for (const linkEl of links) {
+    if (linkEl.dataset.nsrProcessed) continue;
+    linkEl.dataset.nsrProcessed = '1';
 
-    // 楼主或已命中本地缓存的楼层直接跳过 IntersectionObserver 同步渲染
-    if (!isComment || hasL1Cache) {
-      void processAuthorLink(link);
-    } else if (!config.opOnly) {
-      io.observe(link);
+    const metaInfo = linkEl.closest('.nsk-content-meta-info') as HTMLElement | null;
+    if (!metaInfo) continue;
+
+    const href = linkEl.getAttribute('href') || '';
+    const match = href.match(/\/space\/(\d+)/);
+    if (!match) continue;
+
+    const entry: AuthorEntry = {
+      linkEl,
+      metaInfo,
+      isComment: linkEl.closest('.comment-item, .comments > li') !== null,
+      uid: match[1],
+      username: (linkEl.textContent || '').trim(),
+    };
+
+    // 1. 命中本地缓存的用户 0ms 同步直出（刷新零延迟）
+    const cachedL1 = client.getL1Cached(entry.uid);
+    const cachedL2 = client.getL2Cached(entry.username);
+    if (cachedL1 && cachedL2 !== undefined) {
+      renderEntry(entry, analyzeL1(cachedL1), cachedL2);
+      continue;
     }
-  });
+    if (cachedL1) {
+      // L1 已命中先同步渲染，L2 后台静默补齐
+      const l1Analysis = analyzeL1(cachedL1);
+      renderEntry(entry, l1Analysis, null);
+      void client.fetchL2(entry.username).then((l2Rec) => {
+        if (l2Rec) renderEntry(entry, l1Analysis, l2Rec);
+      });
+      continue;
+    }
+
+    // 2. 未命中的按 DOM 顺序入队，3 并发分批极速拉取
+    pendingQueue.push(entry);
+  }
+
+  if (pendingQueue.length > 0) {
+    void drainQueue();
+  }
 }
 
 let scanTimer: number | null = null;
 const mo = new MutationObserver(() => {
   if (scanTimer) window.clearTimeout(scanTimer);
-  scanTimer = window.setTimeout(scanAuthors, 200);
+  scanTimer = window.setTimeout(scanAuthors, 150);
 });
 mo.observe(document.body, { childList: true, subtree: true });
 
