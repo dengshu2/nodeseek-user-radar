@@ -214,18 +214,14 @@ def build_compact_record(
 
     tags: list[str] = []
 
-    # 1. 官方推广账号
+    # 1. 官方推广账号（仅用于内部排除“交易高频”，不在前台展示标签）
     is_promo = promo_180d >= 2
-    if is_promo:
-        tags.append("official_promo")
 
     # 2. 正向标签
     if active_months >= 6:
         tags.append("stable_active")
     if tech_posts >= 5 or review_posts >= 5:
         tags.append("content_creator")
-    if giveaway_posts >= 3:
-        tags.append("giveaway_sharer")
 
     # 3. 交易高频（中性画像，排除官方推广号）
     trade_ratio = (trade_180d / total_180d) if total_180d > 0 else 0.0
@@ -263,7 +259,6 @@ def build_compact_record(
         "am": active_months,
         "tc": tech_posts,
         "rv": review_posts,
-        "gw": giveaway_posts,
         "t180": trade_180d,
         "b180": buy_180d,
         "s180": sell_180d,
@@ -275,8 +270,6 @@ def build_compact_record(
     }
     if trade_dir:
         record["tdir"] = trade_dir
-    if recent_reviews:
-        record["rr"] = recent_reviews
     if exposes:
         record["exp"] = exposes
 

@@ -35,10 +35,8 @@ export interface PostLinkRef {
 }
 
 export type RssTagCode =
-  | 'official_promo'
   | 'stable_active'
   | 'content_creator'
-  | 'giveaway_sharer'
   | 'high_freq_trade'
   | 'expose_mentioned';
 
@@ -48,7 +46,6 @@ export interface RssUserRecord {
   am: number;
   tc: number;
   rv: number;
-  gw: number;
   t180: number;
   b180: number;
   s180: number;
@@ -58,7 +55,6 @@ export interface RssUserRecord {
   gap: number;
   tags: RssTagCode[];
   tdir?: 'sell' | 'buy' | 'both';
-  rr?: PostLinkRef[];
   exp?: PostLinkRef[];
 }
 

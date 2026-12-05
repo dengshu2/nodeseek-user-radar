@@ -113,29 +113,6 @@ export function injectStyles(): void {
     .nsr-banner-meta { font-size: 11px; opacity: 0.7; margin-top: 5px; }
     .nsr-banner a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
-    .nsr-review-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 4px 10px;
-      margin: 8px 0 10px;
-      padding: 8px 12px;
-      border-radius: 6px;
-      background: rgba(14, 165, 233, 0.055);
-      border: 1px solid rgba(14, 165, 233, 0.2);
-      color: #0369a1;
-      font-size: 12px;
-      line-height: 1.5;
-      animation: nsr-fade-in 0.18s ease-out;
-    }
-    .dark-layout .nsr-review-bar {
-      background: rgba(56, 189, 248, 0.08);
-      border-color: rgba(56, 189, 248, 0.22);
-      color: #bae6fd;
-    }
-    .nsr-review-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-    .nsr-review-sep { opacity: 0.45; }
-
     /* 详情浮层 */
     .nsr-popover {
       position: fixed;
@@ -247,19 +224,14 @@ function collectPills(
     pills.push({ text: '成长较快', tone: 'high' });
   }
 
-  // 3. 官方推广 / 交易高频（交易高频仅在交易场景内联展示，日常刷帖更清爽）
-  if (l2?.tags.includes('official_promo')) {
-    pills.push({ text: '官方推广', tone: 'info' });
-  } else if (isTradeContext && l2?.tags.includes('high_freq_trade')) {
+  // 3. 交易高频（仅在交易/拼车场景内联展示，日常刷帖更清爽）
+  if (isTradeContext && l2?.tags.includes('high_freq_trade')) {
     pills.push({ text: `交易高频${tradeDirText(l2.tdir)}`, tone: 'info' });
   }
 
   // 4. 正向标签（若有曝光板提及，不展示“长期活跃”免产生安全误导）
   if (l2?.tags.includes('content_creator')) {
     pills.push({ text: '测评/技术', tone: 'positive' });
-  }
-  if (l2?.tags.includes('giveaway_sharer')) {
-    pills.push({ text: '福利分享', tone: 'positive' });
   }
   if (!hasExpose && l2?.tags.includes('stable_active')) {
     pills.push({ text: '长期活跃', tone: 'positive' });
@@ -326,7 +298,6 @@ function openDetailPopover(
     const am = Number(l2.am || 0);
     const rv = Number(l2.rv || 0);
     const tc = Number(l2.tc || 0);
-    const gw = Number(l2.gw || 0);
     const t180 = Number(l2.t180 || 0);
     const a180 = Number(l2.a180 || 0);
     const pct180 = a180 ? Math.round((t180 / a180) * 100) : 0;
@@ -338,7 +309,6 @@ function openDetailPopover(
     const contribParts: string[] = [];
     if (rv > 0) contribParts.push(`测评 ${rv} 篇`);
     if (tc > 0) contribParts.push(`技术 ${tc} 篇`);
-    if (gw > 0) contribParts.push(`福利 ${gw} 篇`);
     if (contribParts.length > 0) {
       summaryParts.push(`内容贡献：${contribParts.join(' · ')}`);
     }
@@ -362,15 +332,6 @@ function openDetailPopover(
       rssLines.push(
         `<div style="margin-top:6px;"><strong>曝光板提及（含纠纷/澄清/误提及，请核实）：</strong>${links}</div>`
       );
-    }
-    if (l2.rr && l2.rr.length > 0) {
-      const links = l2.rr
-        .map(
-          (item) =>
-            `<div>· <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
-        )
-        .join('');
-      rssLines.push(`<div style="margin-top:6px;"><strong>近 30 天公开测评：</strong>${links}</div>`);
     }
     sections.push(`<div class="nsr-popover-sec">${rssLines.join('')}</div>`);
   } else {
@@ -473,7 +434,7 @@ export function renderOpBanners(
   l2: RssUserRecord | null,
   postCtx: PostContext
 ): void {
-  if (document.querySelector('.nsr-banner, .nsr-review-bar')) return;
+  if (document.querySelector('.nsr-banner')) return;
 
   const postContainer =
     metaInfo.closest('.nsk-post') || metaInfo.closest('article') || metaInfo.parentElement;
@@ -486,21 +447,7 @@ export function renderOpBanners(
     else contentAnchor.before(node);
   };
 
-  // A. 纯正向/便捷胶囊：交易帖附作者近 30 天测评直达（与风险警示彻底解耦）
-  if ((postCtx.isTradeBoard || postCtx.isSellIntent) && l2?.rr && l2.rr.length > 0) {
-    const bar = document.createElement('div');
-    bar.className = 'nsr-review-bar';
-    const links = l2.rr
-      .map(
-        (r) =>
-          `<a href="/post-${safePostId(r.id)}-1" target="_blank" rel="noopener">[${escapeHtml(r.d)}] ${escapeHtml(r.t)}</a>`
-      )
-      .join('<span class="nsr-review-sep">｜</span>');
-    bar.innerHTML = `<span><strong>附：作者近期公开测评</strong>（便捷参考）：</span>${links}`;
-    insertBeforeContent(bar);
-  }
-
-  // B. 客观提示横幅（仅限交易区/出售帖，避免在日常/技术区给误提及账号刷屏；管理员与已结单/收购帖不弹冗余横幅）
+  // 客观提示横幅（仅限交易区/拼车区/出售帖，避免在日常/技术区刷屏；管理员与已结单/收购帖不弹冗余横幅）
   const alerts: string[] = [];
   let tone: 'high' | 'medium' | 'info' = 'info';
   const isTradeContext = postCtx.isTradeBoard || postCtx.isSellIntent;

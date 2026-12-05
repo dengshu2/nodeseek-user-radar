@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.3.2
+// @version      0.3.3
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -478,29 +478,6 @@
     .nsr-banner-meta { font-size: 11px; opacity: 0.7; margin-top: 5px; }
     .nsr-banner a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 
-    .nsr-review-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: 4px 10px;
-      margin: 8px 0 10px;
-      padding: 8px 12px;
-      border-radius: 6px;
-      background: rgba(14, 165, 233, 0.055);
-      border: 1px solid rgba(14, 165, 233, 0.2);
-      color: #0369a1;
-      font-size: 12px;
-      line-height: 1.5;
-      animation: nsr-fade-in 0.18s ease-out;
-    }
-    .dark-layout .nsr-review-bar {
-      background: rgba(56, 189, 248, 0.08);
-      border-color: rgba(56, 189, 248, 0.22);
-      color: #bae6fd;
-    }
-    .nsr-review-bar a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-    .nsr-review-sep { opacity: 0.45; }
-
     /* \u8BE6\u60C5\u6D6E\u5C42 */
     .nsr-popover {
       position: fixed;
@@ -586,16 +563,11 @@
     if (allowFastInline && l1 && l1.severity === "fast") {
       pills.push({ text: "\u6210\u957F\u8F83\u5FEB", tone: "high" });
     }
-    if (l2?.tags.includes("official_promo")) {
-      pills.push({ text: "\u5B98\u65B9\u63A8\u5E7F", tone: "info" });
-    } else if (isTradeContext && l2?.tags.includes("high_freq_trade")) {
+    if (isTradeContext && l2?.tags.includes("high_freq_trade")) {
       pills.push({ text: `\u4EA4\u6613\u9AD8\u9891${tradeDirText(l2.tdir)}`, tone: "info" });
     }
     if (l2?.tags.includes("content_creator")) {
       pills.push({ text: "\u6D4B\u8BC4/\u6280\u672F", tone: "positive" });
-    }
-    if (l2?.tags.includes("giveaway_sharer")) {
-      pills.push({ text: "\u798F\u5229\u5206\u4EAB", tone: "positive" });
     }
     if (!hasExpose && l2?.tags.includes("stable_active")) {
       pills.push({ text: "\u957F\u671F\u6D3B\u8DC3", tone: "positive" });
@@ -645,7 +617,6 @@
       const am = Number(l2.am || 0);
       const rv = Number(l2.rv || 0);
       const tc = Number(l2.tc || 0);
-      const gw = Number(l2.gw || 0);
       const t180 = Number(l2.t180 || 0);
       const a180 = Number(l2.a180 || 0);
       const pct180 = a180 ? Math.round(t180 / a180 * 100) : 0;
@@ -655,7 +626,6 @@
       const contribParts = [];
       if (rv > 0) contribParts.push(`\u6D4B\u8BC4 ${rv} \u7BC7`);
       if (tc > 0) contribParts.push(`\u6280\u672F ${tc} \u7BC7`);
-      if (gw > 0) contribParts.push(`\u798F\u5229 ${gw} \u7BC7`);
       if (contribParts.length > 0) {
         summaryParts.push(`\u5185\u5BB9\u8D21\u732E\uFF1A${contribParts.join(" \xB7 ")}`);
       }
@@ -674,12 +644,6 @@
         rssLines.push(
           `<div style="margin-top:6px;"><strong>\u66DD\u5149\u677F\u63D0\u53CA\uFF08\u542B\u7EA0\u7EB7/\u6F84\u6E05/\u8BEF\u63D0\u53CA\uFF0C\u8BF7\u6838\u5B9E\uFF09\uFF1A</strong>${links}</div>`
         );
-      }
-      if (l2.rr && l2.rr.length > 0) {
-        const links = l2.rr.map(
-          (item) => `<div>\xB7 <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
-        ).join("");
-        rssLines.push(`<div style="margin-top:6px;"><strong>\u8FD1 30 \u5929\u516C\u5F00\u6D4B\u8BC4\uFF1A</strong>${links}</div>`);
       }
       sections.push(`<div class="nsr-popover-sec">${rssLines.join("")}</div>`);
     } else {
@@ -757,7 +721,7 @@
     }
   }
   function renderOpBanners(metaInfo, l1, l2, postCtx2) {
-    if (document.querySelector(".nsr-banner, .nsr-review-bar")) return;
+    if (document.querySelector(".nsr-banner")) return;
     const postContainer = metaInfo.closest(".nsk-post") || metaInfo.closest("article") || metaInfo.parentElement;
     if (!postContainer) return;
     const contentAnchor = postContainer.querySelector(".post-content, article.post-content, .content") || metaInfo;
@@ -765,15 +729,6 @@
       if (contentAnchor === metaInfo) metaInfo.after(node);
       else contentAnchor.before(node);
     };
-    if ((postCtx2.isTradeBoard || postCtx2.isSellIntent) && l2?.rr && l2.rr.length > 0) {
-      const bar = document.createElement("div");
-      bar.className = "nsr-review-bar";
-      const links = l2.rr.map(
-        (r) => `<a href="/post-${safePostId(r.id)}-1" target="_blank" rel="noopener">[${escapeHtml(r.d)}] ${escapeHtml(r.t)}</a>`
-      ).join('<span class="nsr-review-sep">\uFF5C</span>');
-      bar.innerHTML = `<span><strong>\u9644\uFF1A\u4F5C\u8005\u8FD1\u671F\u516C\u5F00\u6D4B\u8BC4</strong>\uFF08\u4FBF\u6377\u53C2\u8003\uFF09\uFF1A</span>${links}`;
-      insertBeforeContent(bar);
-    }
     const alerts = [];
     let tone = "info";
     const isTradeContext = postCtx2.isTradeBoard || postCtx2.isSellIntent;

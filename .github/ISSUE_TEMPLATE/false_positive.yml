@@ -16,9 +16,8 @@ body:
       label: 涉及的标签
       options:
         - 曝光提及
-        - 成长较快 / 偏快
+        - 成长较快
         - 交易高频
-        - 福利分享
         - 其他
     validations:
       required: true

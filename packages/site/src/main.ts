@@ -42,8 +42,6 @@ interface RssUserRecord {
 const TAG_DISPLAY: Record<string, { label: string; dot: string }> = {
   stable_active: { label: '长期活跃', dot: 'dot-pos' },
   content_creator: { label: '测评/技术', dot: 'dot-pos' },
-  giveaway_sharer: { label: '福利分享', dot: 'dot-pos' },
-  official_promo: { label: '官方推广', dot: 'dot-info' },
   high_freq_trade: { label: '交易高频', dot: 'dot-info' },
   expose_mentioned: { label: '曝光提及', dot: 'dot-high' },
 };
@@ -155,7 +153,6 @@ form.addEventListener('submit', async (ev) => {
     const am = Number(rec.am || 0);
     const tc = Number(rec.tc || 0);
     const rv = Number(rec.rv || 0);
-    const gw = Number(rec.gw || 0);
     const t180 = Number(rec.t180 || 0);
     const a180 = Number(rec.a180 || 0);
     const pct180 = a180 ? Math.round((t180 / a180) * 100) : 0;
@@ -166,7 +163,6 @@ form.addEventListener('submit', async (ev) => {
     const contrib: string[] = [];
     if (rv > 0) contrib.push(`测评 ${rv} 篇`);
     if (tc > 0) contrib.push(`技术 ${tc} 篇`);
-    if (gw > 0) contrib.push(`福利 ${gw} 篇`);
     if (contrib.length > 0) lines.push(`<div>· 内容贡献：${contrib.join(' · ')}</div>`);
     if (lines.length === 0) lines.push(`<div class="muted">近期公开主题帖较少（以日常浏览或回帖为主）</div>`);
 
@@ -174,7 +170,6 @@ form.addEventListener('submit', async (ev) => {
       <div style="font-size:15px;font-weight:700;margin-bottom:6px;">${escapeHtml(rec.u)}</div>
       <div style="margin-bottom:8px;">${tagHtml}</div>
       ${lines.join('')}
-      ${reviewHtml}
       ${exposeHtml}
       <div class="muted" style="margin-top:8px;font-size:12px;">* 仅统计近阶段公开主题帖（不含回帖与权限帖），仅供浏览参考。</div>
     `;
