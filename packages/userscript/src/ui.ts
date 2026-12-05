@@ -43,16 +43,8 @@ export function injectStyles(): void {
       opacity: 0.42;
       user-select: none;
     }
-    .nsr-meta-item--high {
-      color: #be123c;
-      opacity: 0.95;
-    }
-    .dark-layout .nsr-meta-item--high {
-      color: #fda4af;
-      opacity: 0.95;
-    }
 
-    /* 仅靠 4.5px 低饱和微点区分语义 */
+    /* 仅靠 4.5px 低饱和微点区分语义（全站零红字，克制无警报感） */
     .nsr-dot {
       width: 4.5px;
       height: 4.5px;
@@ -63,11 +55,9 @@ export function injectStyles(): void {
     .nsr-dot--positive { background: #10b981; opacity: 0.7; }
     .nsr-dot--info { background: #0ea5e9; opacity: 0.72; }
     .nsr-dot--warn { background: #d97706; opacity: 0.78; }
-    .nsr-dot--high { background: #e11d48; opacity: 0.88; }
     .dark-layout .nsr-dot--positive { background: #34d399; opacity: 0.68; }
     .dark-layout .nsr-dot--info { background: #38bdf8; opacity: 0.72; }
     .dark-layout .nsr-dot--warn { background: #fbbf24; opacity: 0.78; }
-    .dark-layout .nsr-dot--high { background: #fb7185; opacity: 0.88; }
 
     /* 详情浮层内的小胶囊（仅在主动点击展开时出现） */
     .nsr-pop-chip {
@@ -101,12 +91,10 @@ export function injectStyles(): void {
       box-sizing: border-box;
       animation: nsr-fade-in 0.18s ease-out;
     }
-    .nsr-banner--high { background: rgba(225, 29, 72, 0.045); border-left-color: #e11d48; color: #881337; }
-    .nsr-banner--medium { background: rgba(245, 158, 11, 0.06); border-left-color: #f59e0b; color: #78350f; }
+    .nsr-banner--medium { background: rgba(245, 158, 11, 0.055); border-left-color: #d97706; color: #78350f; }
     .nsr-banner--info { background: rgba(14, 165, 233, 0.05); border-left-color: #0ea5e9; color: #0c4a6e; }
     .dark-layout .nsr-banner { border-color: rgba(255, 255, 255, 0.08); }
-    .dark-layout .nsr-banner--high { background: rgba(244, 63, 94, 0.09); border-left-color: #fb7185; color: #fecdd3; }
-    .dark-layout .nsr-banner--medium { background: rgba(245, 158, 11, 0.09); border-left-color: #fbbf24; color: #fde68a; }
+    .dark-layout .nsr-banner--medium { background: rgba(245, 158, 11, 0.08); border-left-color: #fbbf24; color: #fde68a; }
     .dark-layout .nsr-banner--info { background: rgba(56, 189, 248, 0.09); border-left-color: #38bdf8; color: #bae6fd; }
     .nsr-banner-title { font-weight: 600; font-size: 12px; opacity: 0.88; margin-bottom: 4px; }
     .nsr-banner-meta { font-size: 11px; opacity: 0.7; margin-top: 5px; }
@@ -197,7 +185,7 @@ function tradeDirText(dir?: 'sell' | 'buy' | 'both'): string {
 
 interface PillSpec {
   text: string;
-  tone: 'positive' | 'info' | 'warn' | 'high';
+  tone: 'positive' | 'info' | 'warn';
 }
 
 function collectPills(
@@ -212,13 +200,14 @@ function collectPills(
   const allowFastInline = postCtx
     ? isTradeContext && !postCtx.isBuyIntent && !postCtx.isClosedTrade
     : true;
+  const showExpose = isTradeContext && hasExpose;
 
-  // 1. 曝光板提及（最高优先级，中性措辞；管理员自动豁免）
-  if (hasExpose) {
-    pills.push({ text: `曝光提及(${l2!.exp!.length})`, tone: 'high' });
+  // 1. 曝光板记录（仅在交易/拼车场景内联展示，采用温和琥珀微点+中性灰字；日常区不外显，点开浮层可查）
+  if (showExpose) {
+    pills.push({ text: `曝光记录(${l2!.exp!.length})`, tone: 'warn' });
   }
 
-  // 2. L1 成长较快（仅在交易/拼车区未结单出售/发车帖内联展示，采用温和琥珀微点+中性灰字，红色仅留给曝光提及）
+  // 2. L1 成长较快（仅在交易/拼车区未结单出售/发车帖内联展示，温和琥珀微点+中性灰字）
   if (allowFastInline && l1 && l1.severity === 'fast') {
     pills.push({ text: '成长较快', tone: 'warn' });
   }
@@ -228,11 +217,11 @@ function collectPills(
     pills.push({ text: `交易高频${tradeDirText(l2.tdir)}`, tone: 'info' });
   }
 
-  // 4. 正向标签（若有曝光板提及，不展示“长期活跃”免产生安全误导）
+  // 4. 正向标签（交易场景下若同时展示了曝光记录，暂不展示“长期活跃”以免误导）
   if (l2?.tags.includes('content_creator')) {
     pills.push({ text: '测评/技术', tone: 'positive' });
   }
-  if (!hasExpose && l2?.tags.includes('stable_active')) {
+  if (!showExpose && l2?.tags.includes('stable_active')) {
     pills.push({ text: '长期活跃', tone: 'positive' });
   }
 
@@ -329,7 +318,7 @@ function openDetailPopover(
         )
         .join('');
       rssLines.push(
-        `<div style="margin-top:6px;"><strong>曝光板提及（含纠纷/澄清/误提及，请核实）：</strong>${links}</div>`
+        `<div style="margin-top:6px;"><strong>曝光板相关记录（含纠纷/澄清/误提及，请核实）：</strong>${links}</div>`
       );
     }
     sections.push(`<div class="nsr-popover-sec">${rssLines.join('')}</div>`);
@@ -421,7 +410,7 @@ export function renderInlineBadges(
   for (const p of visiblePills) {
     appendSep();
     const el = document.createElement('span');
-    el.className = `nsr-meta-item${p.tone === 'high' ? ' nsr-meta-item--high' : ''}`;
+    el.className = 'nsr-meta-item';
     el.innerHTML = `<i class="nsr-dot nsr-dot--${p.tone}"></i><span>${escapeHtml(p.text)}</span>`;
     container.appendChild(el);
   }
@@ -456,11 +445,11 @@ export function renderOpBanners(
 
   // 客观提示横幅（仅限交易区/拼车区/出售帖，避免在日常/技术区刷屏；管理员与已结单/收购帖不弹冗余横幅）
   const alerts: string[] = [];
-  let tone: 'high' | 'medium' | 'info' = 'info';
+  let tone: 'medium' | 'info' = 'info';
   const isTradeContext = postCtx.isTradeBoard || postCtx.isSellIntent;
 
   if (isTradeContext && !l1?.isAdmin && l2?.exp && l2.exp.length > 0) {
-    tone = 'high';
+    tone = 'medium';
     const links = l2.exp
       .slice(0, 2)
       .map(
@@ -469,14 +458,14 @@ export function renderOpBanners(
       )
       .join(' ｜ ');
     alerts.push(
-      `<strong>曝光板有提及（近 365 天，展示 ${l2.exp.length} 帖）</strong>：${links}（含纠纷、澄清或误提及，请点击原帖自行核实）`
+      `<strong>曝光板相关记录（近 365 天，展示 ${l2.exp.length} 帖）</strong>：${links}（含纠纷、澄清或误提及，请点击原帖自行核实）`
     );
   }
 
   const isFast = l1 && !l1.isAdmin && l1.severity === 'fast';
 
   if (isTradeContext && isFast && !postCtx.isBuyIntent && !postCtx.isClosedTrade) {
-    if (tone !== 'high') tone = 'medium';
+    tone = 'medium';
     alerts.push(
       `<strong>交易辅助提醒</strong>：Lv.${l1.rank} / 注册 ${l1.joinDays} 天 / 日均净增 ${l1.netCoinPerDay.toFixed(1)} 鸡腿。建议点进主页核查历史发帖，大额交易优先走官方认证中介。`
     );

@@ -43,7 +43,7 @@ const TAG_DISPLAY: Record<string, { label: string; dot: string }> = {
   stable_active: { label: '长期活跃', dot: 'dot-pos' },
   content_creator: { label: '测评/技术', dot: 'dot-pos' },
   high_freq_trade: { label: '交易高频', dot: 'dot-info' },
-  expose_mentioned: { label: '曝光提及', dot: 'dot-high' },
+  expose_mentioned: { label: '曝光记录', dot: 'dot-warn' },
 };
 
 function fnv1aShard(username: string): string {
@@ -142,7 +142,7 @@ form.addEventListener('submit', async (ev) => {
 
     const exposeHtml =
       rec.exp && rec.exp.length > 0
-        ? `<div style="margin-top:8px;"><strong>📌 曝光板提及（含纠纷/澄清/误提及，请自行核实）：</strong>${rec.exp
+        ? `<div style="margin-top:8px;"><strong>📌 曝光板相关记录（含纠纷/澄清/误提及，请自行核实）：</strong>${rec.exp
             .map(
               (e) =>
                 `<div>• <a href="https://www.nodeseek.com/post-${e.id}-1" target="_blank" rel="noopener">[${escapeHtml(e.d)}] ${escapeHtml(e.t)}</a></div>`

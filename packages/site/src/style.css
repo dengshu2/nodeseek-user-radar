@@ -346,7 +346,6 @@ th {
 .dot-pos { background: #10b981; }
 .dot-info { background: #0ea5e9; }
 .dot-warn { background: #d97706; }
-.dot-high { background: #e11d48; }
 
 .steps { padding-left: 20px; margin: 0; font-size: 13.5px; color: var(--text-secondary); }
 .steps li { margin-bottom: 8px; }

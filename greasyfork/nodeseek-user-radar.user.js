@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.3.6
+// @version      0.3.7
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -438,16 +438,8 @@
       opacity: 0.42;
       user-select: none;
     }
-    .nsr-meta-item--high {
-      color: #be123c;
-      opacity: 0.95;
-    }
-    .dark-layout .nsr-meta-item--high {
-      color: #fda4af;
-      opacity: 0.95;
-    }
 
-    /* \u4EC5\u9760 4.5px \u4F4E\u9971\u548C\u5FAE\u70B9\u533A\u5206\u8BED\u4E49 */
+    /* \u4EC5\u9760 4.5px \u4F4E\u9971\u548C\u5FAE\u70B9\u533A\u5206\u8BED\u4E49\uFF08\u5168\u7AD9\u96F6\u7EA2\u5B57\uFF0C\u514B\u5236\u65E0\u8B66\u62A5\u611F\uFF09 */
     .nsr-dot {
       width: 4.5px;
       height: 4.5px;
@@ -458,11 +450,9 @@
     .nsr-dot--positive { background: #10b981; opacity: 0.7; }
     .nsr-dot--info { background: #0ea5e9; opacity: 0.72; }
     .nsr-dot--warn { background: #d97706; opacity: 0.78; }
-    .nsr-dot--high { background: #e11d48; opacity: 0.88; }
     .dark-layout .nsr-dot--positive { background: #34d399; opacity: 0.68; }
     .dark-layout .nsr-dot--info { background: #38bdf8; opacity: 0.72; }
     .dark-layout .nsr-dot--warn { background: #fbbf24; opacity: 0.78; }
-    .dark-layout .nsr-dot--high { background: #fb7185; opacity: 0.88; }
 
     /* \u8BE6\u60C5\u6D6E\u5C42\u5185\u7684\u5C0F\u80F6\u56CA\uFF08\u4EC5\u5728\u4E3B\u52A8\u70B9\u51FB\u5C55\u5F00\u65F6\u51FA\u73B0\uFF09 */
     .nsr-pop-chip {
@@ -496,12 +486,10 @@
       box-sizing: border-box;
       animation: nsr-fade-in 0.18s ease-out;
     }
-    .nsr-banner--high { background: rgba(225, 29, 72, 0.045); border-left-color: #e11d48; color: #881337; }
-    .nsr-banner--medium { background: rgba(245, 158, 11, 0.06); border-left-color: #f59e0b; color: #78350f; }
+    .nsr-banner--medium { background: rgba(245, 158, 11, 0.055); border-left-color: #d97706; color: #78350f; }
     .nsr-banner--info { background: rgba(14, 165, 233, 0.05); border-left-color: #0ea5e9; color: #0c4a6e; }
     .dark-layout .nsr-banner { border-color: rgba(255, 255, 255, 0.08); }
-    .dark-layout .nsr-banner--high { background: rgba(244, 63, 94, 0.09); border-left-color: #fb7185; color: #fecdd3; }
-    .dark-layout .nsr-banner--medium { background: rgba(245, 158, 11, 0.09); border-left-color: #fbbf24; color: #fde68a; }
+    .dark-layout .nsr-banner--medium { background: rgba(245, 158, 11, 0.08); border-left-color: #fbbf24; color: #fde68a; }
     .dark-layout .nsr-banner--info { background: rgba(56, 189, 248, 0.09); border-left-color: #38bdf8; color: #bae6fd; }
     .nsr-banner-title { font-weight: 600; font-size: 12px; opacity: 0.88; margin-bottom: 4px; }
     .nsr-banner-meta { font-size: 11px; opacity: 0.7; margin-top: 5px; }
@@ -586,8 +574,9 @@
     const hasExpose = !isAdmin && Boolean(l2?.exp && l2.exp.length > 0);
     const isTradeContext = postCtx2 ? postCtx2.isTradeBoard || postCtx2.isSellIntent : true;
     const allowFastInline = postCtx2 ? isTradeContext && !postCtx2.isBuyIntent && !postCtx2.isClosedTrade : true;
-    if (hasExpose) {
-      pills.push({ text: `\u66DD\u5149\u63D0\u53CA(${l2.exp.length})`, tone: "high" });
+    const showExpose = isTradeContext && hasExpose;
+    if (showExpose) {
+      pills.push({ text: `\u66DD\u5149\u8BB0\u5F55(${l2.exp.length})`, tone: "warn" });
     }
     if (allowFastInline && l1 && l1.severity === "fast") {
       pills.push({ text: "\u6210\u957F\u8F83\u5FEB", tone: "warn" });
@@ -598,7 +587,7 @@
     if (l2?.tags.includes("content_creator")) {
       pills.push({ text: "\u6D4B\u8BC4/\u6280\u672F", tone: "positive" });
     }
-    if (!hasExpose && l2?.tags.includes("stable_active")) {
+    if (!showExpose && l2?.tags.includes("stable_active")) {
       pills.push({ text: "\u957F\u671F\u6D3B\u8DC3", tone: "positive" });
     }
     return pills;
@@ -671,7 +660,7 @@
           (item) => `<div>\xB7 <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
         ).join("");
         rssLines.push(
-          `<div style="margin-top:6px;"><strong>\u66DD\u5149\u677F\u63D0\u53CA\uFF08\u542B\u7EA0\u7EB7/\u6F84\u6E05/\u8BEF\u63D0\u53CA\uFF0C\u8BF7\u6838\u5B9E\uFF09\uFF1A</strong>${links}</div>`
+          `<div style="margin-top:6px;"><strong>\u66DD\u5149\u677F\u76F8\u5173\u8BB0\u5F55\uFF08\u542B\u7EA0\u7EB7/\u6F84\u6E05/\u8BEF\u63D0\u53CA\uFF0C\u8BF7\u6838\u5B9E\uFF09\uFF1A</strong>${links}</div>`
         );
       }
       sections.push(`<div class="nsr-popover-sec">${rssLines.join("")}</div>`);
@@ -742,7 +731,7 @@
     for (const p of visiblePills) {
       appendSep();
       const el = document.createElement("span");
-      el.className = `nsr-meta-item${p.tone === "high" ? " nsr-meta-item--high" : ""}`;
+      el.className = "nsr-meta-item";
       el.innerHTML = `<i class="nsr-dot nsr-dot--${p.tone}"></i><span>${escapeHtml(p.text)}</span>`;
       container.appendChild(el);
     }
@@ -767,17 +756,17 @@
     let tone = "info";
     const isTradeContext = postCtx2.isTradeBoard || postCtx2.isSellIntent;
     if (isTradeContext && !l1?.isAdmin && l2?.exp && l2.exp.length > 0) {
-      tone = "high";
+      tone = "medium";
       const links = l2.exp.slice(0, 2).map(
         (e) => `<a href="/post-${safePostId(e.id)}-1" target="_blank" rel="noopener">[${escapeHtml(e.d)}] ${escapeHtml(e.t)}</a>`
       ).join(" \uFF5C ");
       alerts.push(
-        `<strong>\u66DD\u5149\u677F\u6709\u63D0\u53CA\uFF08\u8FD1 365 \u5929\uFF0C\u5C55\u793A ${l2.exp.length} \u5E16\uFF09</strong>\uFF1A${links}\uFF08\u542B\u7EA0\u7EB7\u3001\u6F84\u6E05\u6216\u8BEF\u63D0\u53CA\uFF0C\u8BF7\u70B9\u51FB\u539F\u5E16\u81EA\u884C\u6838\u5B9E\uFF09`
+        `<strong>\u66DD\u5149\u677F\u76F8\u5173\u8BB0\u5F55\uFF08\u8FD1 365 \u5929\uFF0C\u5C55\u793A ${l2.exp.length} \u5E16\uFF09</strong>\uFF1A${links}\uFF08\u542B\u7EA0\u7EB7\u3001\u6F84\u6E05\u6216\u8BEF\u63D0\u53CA\uFF0C\u8BF7\u70B9\u51FB\u539F\u5E16\u81EA\u884C\u6838\u5B9E\uFF09`
       );
     }
     const isFast = l1 && !l1.isAdmin && l1.severity === "fast";
     if (isTradeContext && isFast && !postCtx2.isBuyIntent && !postCtx2.isClosedTrade) {
-      if (tone !== "high") tone = "medium";
+      tone = "medium";
       alerts.push(
         `<strong>\u4EA4\u6613\u8F85\u52A9\u63D0\u9192</strong>\uFF1ALv.${l1.rank} / \u6CE8\u518C ${l1.joinDays} \u5929 / \u65E5\u5747\u51C0\u589E ${l1.netCoinPerDay.toFixed(1)} \u9E21\u817F\u3002\u5EFA\u8BAE\u70B9\u8FDB\u4E3B\u9875\u6838\u67E5\u5386\u53F2\u53D1\u5E16\uFF0C\u5927\u989D\u4EA4\u6613\u4F18\u5148\u8D70\u5B98\u65B9\u8BA4\u8BC1\u4E2D\u4ECB\u3002`
       );
