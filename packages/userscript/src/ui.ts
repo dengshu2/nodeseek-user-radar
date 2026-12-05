@@ -9,72 +9,50 @@ export function injectStyles(): void {
       to { opacity: 1; }
     }
 
-    /* 统一同行微胶囊组：极简中性低对比度，无动效静默落位，不抢正文视觉焦点 */
-    .nsr-cluster {
+    /* 原生无框元信息行：直接融入 .content-info（时间/版块行末尾），零边框零底色，彻底无感不抢戏 */
+    .nsr-meta {
       display: inline-flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
-      margin-left: 6px;
-      vertical-align: middle;
-      opacity: 0.78;
-      transition: opacity 0.16s ease;
-    }
-    .nsr-cluster:hover {
-      opacity: 1;
-    }
-
-    /* 数据与标签完全统一的中性细框胶囊（去荧光底色，绝不喧宾夺主） */
-    .nsr-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      height: 19px;
-      padding: 0 6px;
-      border-radius: 4px;
+      gap: 5px;
+      margin-left: 8px;
       font-size: 11px;
-      font-weight: 500;
-      line-height: 1;
-      letter-spacing: 0.01em;
+      font-weight: 400;
+      line-height: 1.4;
+      color: inherit;
+      opacity: 0.78;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
       cursor: pointer;
       user-select: none;
-      box-sizing: border-box;
-      border: 1px solid rgba(15, 23, 42, 0.09);
-      background: rgba(15, 23, 42, 0.03);
-      color: #64748b;
-      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      transition: opacity 0.14s ease;
     }
-    .nsr-chip:hover {
-      background: rgba(15, 23, 42, 0.065);
-      border-color: rgba(15, 23, 42, 0.18);
-      color: #0f172a;
+    .nsr-meta:hover {
+      opacity: 1;
     }
-    .dark-layout .nsr-chip {
-      border-color: rgba(255, 255, 255, 0.08);
-      background: rgba(255, 255, 255, 0.035);
-      color: #8b949e;
+    .nsr-meta-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 3.5px;
+      white-space: nowrap;
     }
-    .dark-layout .nsr-chip:hover {
-      background: rgba(255, 255, 255, 0.085);
-      border-color: rgba(255, 255, 255, 0.18);
-      color: #e5e7eb;
+    .nsr-meta:hover .nsr-meta-stats {
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
-
-    .nsr-chip-lv {
-      font-weight: 600;
-      color: #475569;
+    .nsr-meta-sep {
+      opacity: 0.42;
+      user-select: none;
     }
-    .dark-layout .nsr-chip-lv {
-      color: #b1bac4;
+    .nsr-meta-item--high {
+      color: #be123c;
+      opacity: 0.95;
     }
-    .nsr-chip-sep {
-      opacity: 0.35;
-      margin: 0 -1px;
+    .dark-layout .nsr-meta-item--high {
+      color: #fda4af;
+      opacity: 0.95;
     }
 
-    /* 仅靠 4.5px 低饱和微点区分语义，保持整页沉浸阅读感 */
+    /* 仅靠 4.5px 低饱和微点区分语义 */
     .nsr-dot {
       width: 4.5px;
       height: 4.5px;
@@ -82,12 +60,32 @@ export function injectStyles(): void {
       flex-shrink: 0;
       display: inline-block;
     }
-    .nsr-chip--positive .nsr-dot { background: #10b981; opacity: 0.72; }
-    .nsr-chip--info .nsr-dot { background: #0ea5e9; opacity: 0.75; }
-    .nsr-chip--high .nsr-dot { background: #e11d48; opacity: 0.85; }
-    .dark-layout .nsr-chip--positive .nsr-dot { background: #34d399; opacity: 0.7; }
-    .dark-layout .nsr-chip--info .nsr-dot { background: #38bdf8; opacity: 0.75; }
-    .dark-layout .nsr-chip--high .nsr-dot { background: #fb7185; opacity: 0.85; }
+    .nsr-dot--positive { background: #10b981; opacity: 0.7; }
+    .nsr-dot--info { background: #0ea5e9; opacity: 0.72; }
+    .nsr-dot--high { background: #e11d48; opacity: 0.88; }
+    .dark-layout .nsr-dot--positive { background: #34d399; opacity: 0.68; }
+    .dark-layout .nsr-dot--info { background: #38bdf8; opacity: 0.72; }
+    .dark-layout .nsr-dot--high { background: #fb7185; opacity: 0.88; }
+
+    /* 详情浮层内的小胶囊（仅在主动点击展开时出现） */
+    .nsr-pop-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      background: rgba(15, 23, 42, 0.04);
+      color: #475569;
+    }
+    .dark-layout .nsr-pop-chip {
+      border-color: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+    }
 
     /* 楼主客观提示横幅：更轻盈克制，统一细边框风格 */
     .nsr-banner {
@@ -271,7 +269,7 @@ function openDetailPopover(
     ? `<div class="nsr-pop-tags">${allPills
         .map(
           (p) =>
-            `<span class="nsr-chip nsr-chip--${p.tone}"><i class="nsr-dot"></i>${escapeHtml(p.text)}</span>`
+            `<span class="nsr-pop-chip"><i class="nsr-dot nsr-dot--${p.tone}"></i>${escapeHtml(p.text)}</span>`
         )
         .join('')}</div>`
     : '';
@@ -370,60 +368,68 @@ export function renderInlineBadges(
   postCtx: PostContext,
   showStatsChip: boolean
 ): void {
-  const authorInfo = linkEl.closest('.author-info') as HTMLElement | null;
-  if (!authorInfo) return;
+  const metaInfo = linkEl.closest('.nsk-content-meta-info') as HTMLElement | null;
+  if (!metaInfo) return;
+
+  // 优先融入第二行 .content-info（时间/版块元信息行），无边框无底色，彻底零视觉干扰
+  const host =
+    (metaInfo.querySelector('.content-info') as HTMLElement | null) ||
+    (linkEl.closest('.author-info') as HTMLElement | null);
+  if (!host) return;
 
   const pills = collectPills(l1, l2, postCtx);
   if ((!showStatsChip || !l1) && pills.length === 0) return;
 
-  let cluster = authorInfo.querySelector<HTMLElement>(':scope > .nsr-cluster');
-  if (!cluster) {
-    cluster = document.createElement('span');
-    cluster.className = 'nsr-cluster';
-    authorInfo.appendChild(cluster);
+  let container = host.querySelector<HTMLElement>(':scope > .nsr-meta');
+  if (!container) {
+    container = document.createElement('span');
+    container.className = 'nsr-meta';
+    container.title = '点击查看公开资料与近期动态';
+    host.appendChild(container);
   } else {
-    cluster.textContent = '';
+    container.textContent = '';
   }
 
-  const handleClick = (ev: MouseEvent) => {
+  container.onclick = (ev: MouseEvent) => {
     ev.stopPropagation();
-    openDetailPopover(ev.currentTarget as HTMLElement, username, l1, l2);
+    openDetailPopover(container!, username, l1, l2);
   };
 
-  // 1. 精简数据芯片（与标签完全一致的 19px 高度、4px 圆角与细边框）
+  let hasPrev = false;
+  const appendSep = () => {
+    if (!hasPrev) {
+      hasPrev = true;
+      return;
+    }
+    const sep = document.createElement('span');
+    sep.className = 'nsr-meta-sep';
+    sep.textContent = '·';
+    container!.appendChild(sep);
+  };
+
   if (showStatsChip && l1) {
-    const metaChip = document.createElement('span');
-    metaChip.className = 'nsr-chip';
-    metaChip.innerHTML = [
-      `<span class="nsr-chip-lv">Lv.${l1.rank}</span>`,
-      `<span class="nsr-chip-sep">·</span>`,
-      `<span>${l1.joinDays ?? '?'}天</span>`,
-      `<span class="nsr-chip-sep">·</span>`,
-      `<span>${formatCompactNum(l1.coin)}鸡腿</span>`,
-    ].join('');
-    metaChip.title = '点击查看完整 8 项资料与公开 RSS 统计';
-    metaChip.addEventListener('click', handleClick);
-    cluster.appendChild(metaChip);
+    appendSep();
+    const statsEl = document.createElement('span');
+    statsEl.className = 'nsr-meta-item nsr-meta-stats';
+    statsEl.textContent = `Lv.${l1.rank} · ${l1.joinDays ?? '?'}天 · ${formatCompactNum(l1.coin)}鸡腿`;
+    container.appendChild(statsEl);
   }
 
-  // 2. 同行最多展示 2 个最高优先级微标签，超出部分收进点击浮层，保持版面克制简洁
   const visiblePills = pills.slice(0, 2);
   for (const p of visiblePills) {
+    appendSep();
     const el = document.createElement('span');
-    el.className = `nsr-chip nsr-chip--${p.tone}`;
-    el.innerHTML = `<i class="nsr-dot"></i><span>${escapeHtml(p.text)}</span>`;
-    el.title = '点击查看统计口径与证据链详情';
-    el.addEventListener('click', handleClick);
-    cluster.appendChild(el);
+    el.className = `nsr-meta-item${p.tone === 'high' ? ' nsr-meta-item--high' : ''}`;
+    el.innerHTML = `<i class="nsr-dot nsr-dot--${p.tone}"></i><span>${escapeHtml(p.text)}</span>`;
+    container.appendChild(el);
   }
 
   if (pills.length > 2) {
-    const moreChip = document.createElement('span');
-    moreChip.className = 'nsr-chip';
-    moreChip.textContent = `+${pills.length - 2}`;
-    moreChip.title = `还有 ${pills.length - 2} 项标签，点击查看全部`;
-    moreChip.addEventListener('click', handleClick);
-    cluster.appendChild(moreChip);
+    appendSep();
+    const more = document.createElement('span');
+    more.className = 'nsr-meta-item';
+    more.textContent = `+${pills.length - 2}`;
+    container.appendChild(more);
   }
 }
 

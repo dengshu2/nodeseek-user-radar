@@ -6,7 +6,7 @@
 - **自托管直装（备用）**：https://radar.dengshu.ovh/nodeseek-user-radar.user.js
 - **网页自查门户（免安装）**：https://radar.dengshu.ovh/
 
-![NodeSeek User Radar 实景效果](https://radar.dengshu.ovh/preview.png?v=0.3.4)
+![NodeSeek User Radar 实景效果](https://radar.dengshu.ovh/preview.png?v=0.3.5)
 
 ---
 

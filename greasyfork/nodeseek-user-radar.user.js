@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.3.4
+// @version      0.3.5
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -404,72 +404,50 @@
       to { opacity: 1; }
     }
 
-    /* \u7EDF\u4E00\u540C\u884C\u5FAE\u80F6\u56CA\u7EC4\uFF1A\u6781\u7B80\u4E2D\u6027\u4F4E\u5BF9\u6BD4\u5EA6\uFF0C\u65E0\u52A8\u6548\u9759\u9ED8\u843D\u4F4D\uFF0C\u4E0D\u62A2\u6B63\u6587\u89C6\u89C9\u7126\u70B9 */
-    .nsr-cluster {
+    /* \u539F\u751F\u65E0\u6846\u5143\u4FE1\u606F\u884C\uFF1A\u76F4\u63A5\u878D\u5165 .content-info\uFF08\u65F6\u95F4/\u7248\u5757\u884C\u672B\u5C3E\uFF09\uFF0C\u96F6\u8FB9\u6846\u96F6\u5E95\u8272\uFF0C\u5F7B\u5E95\u65E0\u611F\u4E0D\u62A2\u620F */
+    .nsr-meta {
       display: inline-flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
-      margin-left: 6px;
-      vertical-align: middle;
-      opacity: 0.78;
-      transition: opacity 0.16s ease;
-    }
-    .nsr-cluster:hover {
-      opacity: 1;
-    }
-
-    /* \u6570\u636E\u4E0E\u6807\u7B7E\u5B8C\u5168\u7EDF\u4E00\u7684\u4E2D\u6027\u7EC6\u6846\u80F6\u56CA\uFF08\u53BB\u8367\u5149\u5E95\u8272\uFF0C\u7EDD\u4E0D\u55A7\u5BBE\u593A\u4E3B\uFF09 */
-    .nsr-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      height: 19px;
-      padding: 0 6px;
-      border-radius: 4px;
+      gap: 5px;
+      margin-left: 8px;
       font-size: 11px;
-      font-weight: 500;
-      line-height: 1;
-      letter-spacing: 0.01em;
+      font-weight: 400;
+      line-height: 1.4;
+      color: inherit;
+      opacity: 0.78;
       font-variant-numeric: tabular-nums;
-      white-space: nowrap;
       cursor: pointer;
       user-select: none;
-      box-sizing: border-box;
-      border: 1px solid rgba(15, 23, 42, 0.09);
-      background: rgba(15, 23, 42, 0.03);
-      color: #64748b;
-      transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+      transition: opacity 0.14s ease;
     }
-    .nsr-chip:hover {
-      background: rgba(15, 23, 42, 0.065);
-      border-color: rgba(15, 23, 42, 0.18);
-      color: #0f172a;
+    .nsr-meta:hover {
+      opacity: 1;
     }
-    .dark-layout .nsr-chip {
-      border-color: rgba(255, 255, 255, 0.08);
-      background: rgba(255, 255, 255, 0.035);
-      color: #8b949e;
+    .nsr-meta-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 3.5px;
+      white-space: nowrap;
     }
-    .dark-layout .nsr-chip:hover {
-      background: rgba(255, 255, 255, 0.085);
-      border-color: rgba(255, 255, 255, 0.18);
-      color: #e5e7eb;
+    .nsr-meta:hover .nsr-meta-stats {
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
-
-    .nsr-chip-lv {
-      font-weight: 600;
-      color: #475569;
+    .nsr-meta-sep {
+      opacity: 0.42;
+      user-select: none;
     }
-    .dark-layout .nsr-chip-lv {
-      color: #b1bac4;
+    .nsr-meta-item--high {
+      color: #be123c;
+      opacity: 0.95;
     }
-    .nsr-chip-sep {
-      opacity: 0.35;
-      margin: 0 -1px;
+    .dark-layout .nsr-meta-item--high {
+      color: #fda4af;
+      opacity: 0.95;
     }
 
-    /* \u4EC5\u9760 4.5px \u4F4E\u9971\u548C\u5FAE\u70B9\u533A\u5206\u8BED\u4E49\uFF0C\u4FDD\u6301\u6574\u9875\u6C89\u6D78\u9605\u8BFB\u611F */
+    /* \u4EC5\u9760 4.5px \u4F4E\u9971\u548C\u5FAE\u70B9\u533A\u5206\u8BED\u4E49 */
     .nsr-dot {
       width: 4.5px;
       height: 4.5px;
@@ -477,12 +455,32 @@
       flex-shrink: 0;
       display: inline-block;
     }
-    .nsr-chip--positive .nsr-dot { background: #10b981; opacity: 0.72; }
-    .nsr-chip--info .nsr-dot { background: #0ea5e9; opacity: 0.75; }
-    .nsr-chip--high .nsr-dot { background: #e11d48; opacity: 0.85; }
-    .dark-layout .nsr-chip--positive .nsr-dot { background: #34d399; opacity: 0.7; }
-    .dark-layout .nsr-chip--info .nsr-dot { background: #38bdf8; opacity: 0.75; }
-    .dark-layout .nsr-chip--high .nsr-dot { background: #fb7185; opacity: 0.85; }
+    .nsr-dot--positive { background: #10b981; opacity: 0.7; }
+    .nsr-dot--info { background: #0ea5e9; opacity: 0.72; }
+    .nsr-dot--high { background: #e11d48; opacity: 0.88; }
+    .dark-layout .nsr-dot--positive { background: #34d399; opacity: 0.68; }
+    .dark-layout .nsr-dot--info { background: #38bdf8; opacity: 0.72; }
+    .dark-layout .nsr-dot--high { background: #fb7185; opacity: 0.88; }
+
+    /* \u8BE6\u60C5\u6D6E\u5C42\u5185\u7684\u5C0F\u80F6\u56CA\uFF08\u4EC5\u5728\u4E3B\u52A8\u70B9\u51FB\u5C55\u5F00\u65F6\u51FA\u73B0\uFF09 */
+    .nsr-pop-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 20px;
+      padding: 0 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid rgba(15, 23, 42, 0.1);
+      background: rgba(15, 23, 42, 0.04);
+      color: #475569;
+    }
+    .dark-layout .nsr-pop-chip {
+      border-color: rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+    }
 
     /* \u697C\u4E3B\u5BA2\u89C2\u63D0\u793A\u6A2A\u5E45\uFF1A\u66F4\u8F7B\u76C8\u514B\u5236\uFF0C\u7EDF\u4E00\u7EC6\u8FB9\u6846\u98CE\u683C */
     .nsr-banner {
@@ -624,7 +622,7 @@
     pop.className = "nsr-popover";
     const allPills = collectPills(l1, l2);
     const pillsHtml = allPills.length ? `<div class="nsr-pop-tags">${allPills.map(
-      (p) => `<span class="nsr-chip nsr-chip--${p.tone}"><i class="nsr-dot"></i>${escapeHtml(p.text)}</span>`
+      (p) => `<span class="nsr-pop-chip"><i class="nsr-dot nsr-dot--${p.tone}"></i>${escapeHtml(p.text)}</span>`
     ).join("")}</div>` : "";
     const sections = [];
     if (l1) {
@@ -701,52 +699,57 @@
     activePopover = pop;
   }
   function renderInlineBadges(linkEl, username, l1, l2, postCtx2, showStatsChip) {
-    const authorInfo = linkEl.closest(".author-info");
-    if (!authorInfo) return;
+    const metaInfo = linkEl.closest(".nsk-content-meta-info");
+    if (!metaInfo) return;
+    const host = metaInfo.querySelector(".content-info") || linkEl.closest(".author-info");
+    if (!host) return;
     const pills = collectPills(l1, l2, postCtx2);
     if ((!showStatsChip || !l1) && pills.length === 0) return;
-    let cluster = authorInfo.querySelector(":scope > .nsr-cluster");
-    if (!cluster) {
-      cluster = document.createElement("span");
-      cluster.className = "nsr-cluster";
-      authorInfo.appendChild(cluster);
+    let container = host.querySelector(":scope > .nsr-meta");
+    if (!container) {
+      container = document.createElement("span");
+      container.className = "nsr-meta";
+      container.title = "\u70B9\u51FB\u67E5\u770B\u516C\u5F00\u8D44\u6599\u4E0E\u8FD1\u671F\u52A8\u6001";
+      host.appendChild(container);
     } else {
-      cluster.textContent = "";
+      container.textContent = "";
     }
-    const handleClick = (ev) => {
+    container.onclick = (ev) => {
       ev.stopPropagation();
-      openDetailPopover(ev.currentTarget, username, l1, l2);
+      openDetailPopover(container, username, l1, l2);
+    };
+    let hasPrev = false;
+    const appendSep = () => {
+      if (!hasPrev) {
+        hasPrev = true;
+        return;
+      }
+      const sep = document.createElement("span");
+      sep.className = "nsr-meta-sep";
+      sep.textContent = "\xB7";
+      container.appendChild(sep);
     };
     if (showStatsChip && l1) {
-      const metaChip = document.createElement("span");
-      metaChip.className = "nsr-chip";
-      metaChip.innerHTML = [
-        `<span class="nsr-chip-lv">Lv.${l1.rank}</span>`,
-        `<span class="nsr-chip-sep">\xB7</span>`,
-        `<span>${l1.joinDays ?? "?"}\u5929</span>`,
-        `<span class="nsr-chip-sep">\xB7</span>`,
-        `<span>${formatCompactNum(l1.coin)}\u9E21\u817F</span>`
-      ].join("");
-      metaChip.title = "\u70B9\u51FB\u67E5\u770B\u5B8C\u6574 8 \u9879\u8D44\u6599\u4E0E\u516C\u5F00 RSS \u7EDF\u8BA1";
-      metaChip.addEventListener("click", handleClick);
-      cluster.appendChild(metaChip);
+      appendSep();
+      const statsEl = document.createElement("span");
+      statsEl.className = "nsr-meta-item nsr-meta-stats";
+      statsEl.textContent = `Lv.${l1.rank} \xB7 ${l1.joinDays ?? "?"}\u5929 \xB7 ${formatCompactNum(l1.coin)}\u9E21\u817F`;
+      container.appendChild(statsEl);
     }
     const visiblePills = pills.slice(0, 2);
     for (const p of visiblePills) {
+      appendSep();
       const el = document.createElement("span");
-      el.className = `nsr-chip nsr-chip--${p.tone}`;
-      el.innerHTML = `<i class="nsr-dot"></i><span>${escapeHtml(p.text)}</span>`;
-      el.title = "\u70B9\u51FB\u67E5\u770B\u7EDF\u8BA1\u53E3\u5F84\u4E0E\u8BC1\u636E\u94FE\u8BE6\u60C5";
-      el.addEventListener("click", handleClick);
-      cluster.appendChild(el);
+      el.className = `nsr-meta-item${p.tone === "high" ? " nsr-meta-item--high" : ""}`;
+      el.innerHTML = `<i class="nsr-dot nsr-dot--${p.tone}"></i><span>${escapeHtml(p.text)}</span>`;
+      container.appendChild(el);
     }
     if (pills.length > 2) {
-      const moreChip = document.createElement("span");
-      moreChip.className = "nsr-chip";
-      moreChip.textContent = `+${pills.length - 2}`;
-      moreChip.title = `\u8FD8\u6709 ${pills.length - 2} \u9879\u6807\u7B7E\uFF0C\u70B9\u51FB\u67E5\u770B\u5168\u90E8`;
-      moreChip.addEventListener("click", handleClick);
-      cluster.appendChild(moreChip);
+      appendSep();
+      const more = document.createElement("span");
+      more.className = "nsr-meta-item";
+      more.textContent = `+${pills.length - 2}`;
+      container.appendChild(more);
     }
   }
   function renderOpBanners(metaInfo, l1, l2, postCtx2) {
@@ -871,9 +874,8 @@
       }
       if (cachedL1) {
         const l1Analysis = analyzeL1(cachedL1);
-        renderEntry(entry, l1Analysis, null);
         void client.fetchL2(entry.username).then((l2Rec) => {
-          if (l2Rec) renderEntry(entry, l1Analysis, l2Rec);
+          renderEntry(entry, l1Analysis, l2Rec);
         });
         continue;
       }

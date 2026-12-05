@@ -104,7 +104,7 @@ function scanAuthors(): void {
       username: (linkEl.textContent || '').trim(),
     };
 
-    // 1. 命中本地缓存的用户 0ms 同步直出（刷新零延迟）
+    // 1. L1 与 L2 均命中本地缓存时 0ms 同步直出
     const cachedL1 = client.getL1Cached(entry.uid);
     const cachedL2 = client.getL2Cached(entry.username);
     if (cachedL1 && cachedL2 !== undefined) {
@@ -112,11 +112,10 @@ function scanAuthors(): void {
       continue;
     }
     if (cachedL1) {
-      // L1 已命中先同步渲染，L2 后台静默补齐
+      // L1 已命中、L2 走 CF 边缘仅需 ~40ms：合并一次原子渲染，消除先出数据再出标签的二段跳变
       const l1Analysis = analyzeL1(cachedL1);
-      renderEntry(entry, l1Analysis, null);
       void client.fetchL2(entry.username).then((l2Rec) => {
-        if (l2Rec) renderEntry(entry, l1Analysis, l2Rec);
+        renderEntry(entry, l1Analysis, l2Rec);
       });
       continue;
     }
