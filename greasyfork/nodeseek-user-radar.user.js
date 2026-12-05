@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.3.1
+// @version      0.3.2
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -109,14 +109,14 @@
     );
     const categoryHref = categoryLink?.getAttribute("href") || "";
     const categoryText = (categoryLink?.textContent || "").trim();
-    const isTradeBoard = /\/categories\/trade\b/i.test(categoryHref) || categoryText === "\u4EA4\u6613";
+    const isTradeBoard = /\/categories\/(?:trade|carpool)\b/i.test(categoryHref) || categoryText === "\u4EA4\u6613" || categoryText === "\u62FC\u8F66";
     const isBuyIntent = /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*(?:(?:高?溢价|诚心|明盘|带价|\d+(?:\.\d+)?\s*[rR元刀uU]?)\s*)?(?:收|求购|求收|求|蹲)/i.test(
       title
-    ) || /(?:求.{0,6}(?:台|个|只|枚|份|鸡)|求购|诚心收|溢价收|高价收|蹲一个|蹲个|收一台|收一只)/.test(title);
-    const isSellIntent = !isBuyIntent && (/(?:^|[\s【\[])(?:出|出售|卖|转让|割爱|明盘|低价出|折价出|平价出|溢价出|出个|出一台|出一只|出鸡)/i.test(
+    ) || /(?:求.{0,6}(?:台|个|只|枚|份|鸡|车|车位)|求购|求上车|求车位|诚心收|溢价收|高价收|蹲一个|蹲个|蹲车|收一台|收一只)/.test(title);
+    const isSellIntent = !isBuyIntent && (/(?:^|[\s【\[])(?:出|出售|卖|转让|割爱|明盘|低价出|折价出|平价出|溢价出|出个|出一台|出一只|出鸡|发车|拼车|招合租)/i.test(
       title
     ) || /(?:明盘|带价出|剩余价值出|原油出|原邮出|push出|改邮出)/i.test(title));
-    const isClosedTrade = /(?:已出|已收|已收到|已卖|已售|不收了|已封帖|已结束|封帖)/i.test(title) || /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*不出/.test(title);
+    const isClosedTrade = /(?:已出|已收|已收到|已卖|已售|不收了|已封帖|已结束|封帖|已满|满车|封车)/i.test(title) || /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*不出/.test(title);
     return {
       title,
       isTradeBoard,
