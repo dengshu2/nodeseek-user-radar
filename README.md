@@ -47,9 +47,9 @@
 ## 安装方式
 
 1. 浏览器安装 **Tampermonkey（篡改猴）** 或 **ScriptCat（脚本猫）**。
-2. 任选以下一种方式安装：
-   - **方式 A（推荐，GreasyFork）**：待发布后在此更新一键安装链接，支持自动更新。
-   - **方式 B（展示站直装）**：打开 https://radar.dengshu.ovh/#install 点击「下载脚本文件」拖入 Tampermonkey 面板，或点击「复制安装链接」粘贴到 `Dashboard → Utilities → Install from URL`（均支持后续自动更新）。
+2. 点击直装链接一键安装（已内置 `@updateURL`，后续自动更新）：
+   - **一键安装**：https://radar.dengshu.ovh/nodeseek-user-radar.user.js
+   - 若因收紧扩展权限导致点击后打开代码页，可在 Tampermonkey 的 `Dashboard → Utilities → Install from URL` 中粘贴上述链接安装，或前往 [GitHub Releases](https://github.com/dengshu2/nodeseek-user-radar/releases/latest) 下载安装。
 
 ### 为什么安装时会提示连接 `radar.dengshu.ovh`？（隐私说明）
 
