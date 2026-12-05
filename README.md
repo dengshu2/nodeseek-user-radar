@@ -2,10 +2,11 @@
 
 逛 NodeSeek 交易区和拼车区时，帮你多看一眼对方账号的公开资料与近期动态，少踩坑。
 
-- **一键安装油猴脚本**：https://radar.dengshu.ovh/nodeseek-user-radar.user.js
+- **GreasyFork 一键安装（推荐）**：https://greasyfork.org/zh-CN/scripts/609137
+- **自托管直装（备用）**：https://radar.dengshu.ovh/nodeseek-user-radar.user.js
 - **网页自查门户（免安装）**：https://radar.dengshu.ovh/
 
-![NodeSeek User Radar 实景效果](./packages/site/public/preview.png)
+![NodeSeek User Radar 实景效果](https://radar.dengshu.ovh/preview.png)
 
 ---
 
@@ -25,8 +26,7 @@
 ## 安装与隐私说明
 
 1. 浏览器安装 **Tampermonkey（篡改猴）** 或 **ScriptCat（脚本猫）**。
-2. 点击 [一键安装油猴脚本](https://radar.dengshu.ovh/nodeseek-user-radar.user.js) 即可安装（支持自动更新）。
-   - 如果浏览器收紧了扩展权限导致点击后打开代码页，可复制上述链接到 Tampermonkey 的 `Dashboard → Utilities → Install from URL` 安装。
+2. 前往 [GreasyFork 脚本页](https://greasyfork.org/zh-CN/scripts/609137) 点击「安装此脚本」（推荐，自动更新）；或使用 [自托管直装链接](https://radar.dengshu.ovh/nodeseek-user-radar.user.js)。
 3. **关于隐私**：脚本仅读取公开资料与静态公开归档，不上传用户名、不携带 Cookie，无追踪后端；如需零外部请求，可在油猴菜单一键切换为「纯本地模式」。
 
 ---

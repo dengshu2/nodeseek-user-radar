@@ -24,7 +24,7 @@
           <a href="#preview">效果预览</a>
           <a href="#rules">规则白皮书</a>
           <a href="https://github.com/dengshu2/nodeseek-user-radar" target="_blank" rel="noopener">GitHub</a>
-          <a class="btn btn-dark btn-sm" href="./nodeseek-user-radar.user.js">一键安装脚本</a>
+          <a class="btn btn-dark btn-sm" href="https://greasyfork.org/zh-CN/scripts/609137" target="_blank" rel="noopener">GreasyFork 安装</a>
         </div>
       </div>
     </nav>
@@ -83,8 +83,8 @@
             <p>历史归档按用户名哈希切分为 256 个公开只读静态分片，不上传用户名、不携带 Cookie；随时可在油猴菜单一键切换为「纯本地模式」。</p>
           </div>
           <div class="point-actions">
-            <a class="btn btn-primary" href="./nodeseek-user-radar.user.js">一键安装油猴脚本</a>
-            <a class="btn btn-outline" href="#install">查看安装说明</a>
+            <a class="btn btn-primary" href="https://greasyfork.org/zh-CN/scripts/609137" target="_blank" rel="noopener">GreasyFork 一键安装</a>
+            <a class="btn btn-outline" href="./nodeseek-user-radar.user.js">本站直装 (.user.js)</a>
           </div>
         </div>
       </section>
@@ -146,14 +146,13 @@
       <section id="install" class="card">
         <h2>安装方式与反馈渠道</h2>
         <div class="actions">
-          <a class="btn btn-primary" href="./nodeseek-user-radar.user.js">一键安装油猴脚本</a>
-          <button type="button" id="copy-script-url" class="btn btn-outline">复制安装链接 (Install from URL)</button>
-          <a class="btn btn-outline" href="./nodeseek-user-radar.user.js" download="nodeseek-user-radar.user.js">下载脚本文件</a>
+          <a class="btn btn-primary" href="https://greasyfork.org/zh-CN/scripts/609137" target="_blank" rel="noopener">GreasyFork 一键安装（推荐）</a>
+          <a class="btn btn-outline" href="./nodeseek-user-radar.user.js">本站直装 (.user.js)</a>
+          <button type="button" id="copy-script-url" class="btn btn-outline">复制安装链接</button>
         </div>
         <ol class="steps">
           <li>浏览器安装 <strong>Tampermonkey（篡改猴）</strong> 或 <strong>ScriptCat（脚本猫）</strong>。</li>
-          <li>点击上方 <strong>「一键安装油猴脚本」</strong> 直接唤起扩展安装页（已内置 <code>@updateURL</code>，后续自动检测更新，无需手动复制粘贴）。</li>
-          <li>若浏览器收紧了扩展权限导致点击后打开代码页，可点「复制安装链接」粘贴到 <code>Dashboard → Utilities → Install from URL</code>，或下载文件后拖入管理面板安装。</li>
+          <li>点击上方 <strong>「GreasyFork 一键安装」</strong>（推荐，支持官方自动更新）；也可点击「本站直装」或「复制安装链接」粘贴到 <code>Dashboard → Utilities → Install from URL</code> 安装。</li>
           <li><strong>隐私说明</strong>：脚本仅从本站 <code>radar.dengshu.ovh</code> 拉取静态分片 JSON（不含 Cookie、不上传用户名），也可在油猴菜单一键切换为<strong>纯本地模式</strong>（零外部请求）。本展示站不提供全站负面榜单界面或一键整表导出，请勿恶意抓取二次搬运。</li>
           <li>如发现规则阈值不合理、明显误标或曝光帖已和解，欢迎通过 <a href="https://github.com/dengshu2/nodeseek-user-radar/issues" target="_blank" rel="noopener">GitHub Issues</a> 反馈（支持仅填 UID 脱敏），我们将及时核实修正。</li>
         </ol>
