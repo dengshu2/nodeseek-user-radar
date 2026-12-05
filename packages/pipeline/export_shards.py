@@ -50,7 +50,10 @@ WITH base AS (
     uniqExact(toYYYYMM(pub_date)) AS active_months,
     countIf(category IN ('tech', 'dev')) AS tech_posts,
     countIf(category = 'review') AS review_posts,
-    countIf(match(title, '抽奖|送鸡|白嫖|免费送|抽个|抽一台')) AS giveaway_posts,
+    countIf(
+      match(title, '抽奖|送鸡|免费送|抽个|抽一台|送出')
+      AND NOT match(title, '^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*求')
+    ) AS giveaway_posts,
     countIf(pub_date >= now() - INTERVAL 180 DAY) AS total_180d,
     countIf(pub_date >= now() - INTERVAL 180 DAY AND category = 'trade') AS trade_180d,
     countIf(
@@ -58,6 +61,12 @@ WITH base AS (
       AND category = 'trade'
       AND match(title, '^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*(?:收|求购|高价收|诚心收|收个|收一台|收只|收鸡|求收)')
     ) AS buy_180d,
+    countIf(
+      pub_date >= now() - INTERVAL 180 DAY
+      AND category = 'trade'
+      AND NOT match(title, '^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*(?:收|求购|高价收|诚心收|收个|收一台|收只|收鸡|求收)')
+      AND match(title, '(?i)(?:^|[\\s【\\[])(?:出|出售|卖|转让|割爱|明盘|低价出|折价出|平价出|溢价出|出个|出一台|出一只|出鸡)|(?:明盘|带价出|剩余价值出|原油出|原邮出|push出|改邮出)')
+    ) AS sell_180d,
     countIf(pub_date >= now() - INTERVAL 180 DAY AND category = 'promotion') AS promo_180d,
     countIf(pub_date >= now() - INTERVAL 30 DAY) AS posts_30d,
     countIf(pub_date >= now() - INTERVAL 30 DAY AND category = 'trade') AS trade_30d,
@@ -92,6 +101,7 @@ SELECT
   b.total_180d AS total_180d,
   b.trade_180d AS trade_180d,
   b.buy_180d AS buy_180d,
+  b.sell_180d AS sell_180d,
   b.promo_180d AS promo_180d,
   b.posts_30d AS posts_30d,
   b.trade_30d AS trade_30d,
@@ -108,7 +118,7 @@ FORMAT JSONEachRow
 
 SQL_EXPOSE = """
 WITH known_authors AS (
-  SELECT DISTINCT author FROM nodeseek.posts WHERE author != ''
+  SELECT DISTINCT lower(author) AS author_lc FROM nodeseek.posts WHERE author != ''
 ),
 raw AS (
   SELECT
@@ -125,16 +135,16 @@ raw AS (
   FROM nodeseek.posts
   WHERE category = 'expose'
     AND pub_date >= now() - INTERVAL 365 DAY
-    AND NOT match(title, 'AI|水贴|刷屏|灌水|脚本|机器人')
+    AND NOT match(title, '(?i)AI|水贴|刷屏|灌水|脚本|机器人|澄清|已解决|已退|撤回|误会')
 )
 SELECT
-  m AS target_author,
+  lower(m) AS target_author,
   post_id,
   title_short AS title,
   pub_day AS pub_date
 FROM raw
 ARRAY JOIN mentions AS m
-WHERE m IN known_authors
+WHERE lower(m) IN known_authors
   AND lower(m) != lower(reporter)
 ORDER BY target_author, post_id DESC
 FORMAT JSONEachRow
@@ -189,7 +199,7 @@ def build_compact_record(
     total_180d = int(row["total_180d"])
     trade_180d = int(row["trade_180d"])
     buy_180d = int(row["buy_180d"])
-    sell_180d = max(0, trade_180d - buy_180d)
+    sell_180d = int(row.get("sell_180d", max(0, trade_180d - buy_180d)))
     promo_180d = int(row["promo_180d"])
     posts_30d = int(row["posts_30d"])
     trade_30d = int(row["trade_30d"])
@@ -226,10 +236,10 @@ def build_compact_record(
     if gap_days >= 180 and (posts_30d >= 3 or trade_30d >= 2):
         tags.append("dormant_revival")
 
-    # 5. 曝光板提及（过滤管理员白名单）
+    # 5. 曝光板提及（过滤管理员白名单，按小写匹配）
     exposes = []
     if author.lower() not in ADMIN_WHITELIST:
-        exposes = expose_map.get(author, [])[:5]
+        exposes = expose_map.get(author.lower(), [])[:5]
     if exposes:
         tags.append("expose_mentioned")
 
@@ -277,7 +287,7 @@ def export_shards(
     expose_map: dict[str, list[dict[str, Any]]] = defaultdict(list)
     seen_expose: set[tuple[str, int]] = set()
     for er in expose_rows:
-        target = str(er["target_author"]).strip()
+        target = str(er["target_author"]).strip().lower()
         pid = int(er["post_id"])
         if (target, pid) in seen_expose:
             continue

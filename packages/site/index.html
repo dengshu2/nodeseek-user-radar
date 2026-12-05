@@ -4,13 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>NodeSeek User Radar — 公开 RSS 画像与规则白皮书</title>
+    <meta name="description" content="面向 NodeSeek 社区的开源交易辅助与公开 RSS 客观统计雷达：不贴定性标签、不提供全站负面榜单、支持单用户自检查询与纯本地模式。" />
+    <meta property="og:title" content="NodeSeek User Radar — 公开 RSS 画像与规则白皮书" />
+    <meta property="og:description" content="在 NodeSeek 用户名旁轻量展示公开资料与历史客观统计，附带原帖证据链，仅供浏览参考。" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://radar.dengshu.ovh/" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <header class="hero">
       <div class="container">
         <div class="badge-top">开源透明 · 公开 RSS 主题帖归档 · 零后端追踪</div>
-        <h1>NodeSeek User Radar</h1>
+        <h1 class="brand-title"><img src="./favicon.svg" alt="" class="brand-logo" width="34" height="34" />NodeSeek User Radar</h1>
         <p class="subtitle">
           面向 NodeSeek 社区的轻量级油猴辅助脚本与公开数据透明门户。<br />
           <strong>只呈现可核验的客观统计事实与原帖直达，不下价值定性结论。</strong>
@@ -19,6 +25,7 @@
           <a class="btn btn-primary" href="#install">安装油猴脚本</a>
           <a class="btn btn-secondary" href="#self-check">单用户自检查询</a>
           <a class="btn btn-ghost" href="#rules">查看规则白皮书</a>
+          <a class="btn btn-ghost" href="https://github.com/dengshu2/nodeseek-user-radar" target="_blank" rel="noopener">GitHub 源码</a>
         </div>
         <div class="disclaimer-box">
           <strong>数据来源与边界声明：</strong>
@@ -45,7 +52,7 @@
           <input
             id="lookup-input"
             type="text"
-            placeholder="输入用户名，例如 demo_trader 或 demo_creator"
+            placeholder="输入 NodeSeek 用户名，例如酒神"
             autocomplete="off"
             required
           />
@@ -82,7 +89,7 @@
               <tr>
                 <td><span class="tag tag-pos">🎁 福利分享</span></td>
                 <td>正向 · L2 (RSS)</td>
-                <td>历史抽奖 / 免费送类主题帖 ≥ 3 篇</td>
+                <td>历史抽奖 / 送鸡 / 免费送 / 送出类主题帖 ≥ 3 篇（排除求购）</td>
                 <td>展示正向社区互动</td>
               </tr>
               <tr>
@@ -100,8 +107,8 @@
               <tr>
                 <td><span class="tag tag-warn">⚡ 成长较快</span></td>
                 <td>提示 · L1 (本地)</td>
-                <td>Lv.2+ 且注册天数低于同级参考线或日均净增 ≥ 11 鸡腿</td>
-                <td>内置干货获赞豁免降级；交易区区分出售帖（强提醒）与收购帖（温和提示）</td>
+                <td>Lv.2+ 且注册天数低于同级参考线（且日均 ≥ 10/13）或日均净增 ≥ 13/20 鸡腿；高频基础水贴升级一级</td>
+                <td>内置干货创作者自动降级保护；交易区区分出售帖（强提醒）与收购帖（温和提示）</td>
               </tr>
               <tr>
                 <td><span class="tag tag-warn">🔄 长期静默后活跃</span></td>
@@ -112,7 +119,7 @@
               <tr>
                 <td><span class="tag tag-high">📌 曝光板有提及</span></td>
                 <td>提示 · L2 (RSS)</td>
-                <td><code>expose</code> 剔除水贴/AI 举报及邮箱/TG 噪音后精确匹配站内作者</td>
+                <td><code>expose</code> 剔除水贴/AI 举报、澄清/已解决帖及邮箱/TG 噪音后按小写精确匹配站内作者</td>
                 <td><strong>绝不定性为骗子</strong>，强制附原帖链接并注明含纠纷/澄清/误提及</td>
               </tr>
               <tr>
@@ -128,13 +135,18 @@
 
       <section id="install" class="card">
         <h2>四、安装方式与反馈渠道</h2>
+        <div class="actions" style="margin-bottom:14px;">
+          <a class="btn btn-primary" href="./nodeseek-user-radar.user.js" download="nodeseek-user-radar.user.js">下载脚本文件 (.user.js)</a>
+          <button type="button" id="copy-script-url" class="btn btn-outline">复制安装链接 (Install from URL)</button>
+        </div>
         <ol class="steps">
-          <li>安装浏览器扩展 <strong>Tampermonkey（篡改猴）</strong>。</li>
-          <li>安装本仓库构建产物 <code>packages/userscript/dist/nodeseek-user-radar.user.js</code>。</li>
+          <li>安装浏览器扩展 <strong>Tampermonkey（篡改猴）</strong> 或 <strong>ScriptCat（脚本猫）</strong>。</li>
+          <li><strong>推荐（GreasyFork）</strong>：上线 GreasyFork 后将在此提供一键安装入口，支持官方自动更新。</li>
+          <li><strong>直装方式</strong>：点击上方「下载脚本文件」后直接拖入 Tampermonkey 管理面板；或点「复制安装链接」粘贴到 <code>Dashboard → Utilities → Install from URL</code>（均支持后续自动检测更新，无需手动复制粘贴）。</li>
           <li>
-            脚本默认支持<strong>纯本地模式</strong>（零外部请求，仅靠 NodeSeek 站内公开 <code>getInfo</code>）；在油猴菜单中填入本展示站的 <code>/data</code> 地址即可开启公开 RSS 静态分片增强。
+            <strong>关于安装时的外部站点提示（隐私说明）</strong>：脚本仅请求本站 <code>radar.dengshu.ovh</code> 上的静态分片 JSON（按用户名哈希切分为 256 片，单片含百余位用户，不上传具体用户名、不携带 Cookie，服务端无法追踪你在查看谁）；也可在油猴菜单一键切换为<strong>纯本地模式</strong>（零外部请求）。
           </li>
-          <li>如发现规则阈值不合理、明显误标或曝光帖已和解，欢迎通过 GitHub Issues 提交反馈。</li>
+          <li>本工具处于首个公开测试版本，如发现规则阈值不合理、明显误标或曝光帖已和解，欢迎通过 <a href="https://github.com/dengshu2/nodeseek-user-radar/issues" target="_blank" rel="noopener">GitHub Issues</a> 反馈，我们将核实并及时修正。</li>
         </ol>
       </section>
 
@@ -149,7 +161,10 @@
 
     <footer class="footer">
       <div class="container">
-        NodeSeek User Radar · MIT License · 开源透明、仅基于公开数据、仅供浏览参考
+        NodeSeek User Radar · MIT License ·
+        <a href="https://github.com/dengshu2/nodeseek-user-radar" target="_blank" rel="noopener">GitHub</a> ·
+        <a href="https://github.com/dengshu2/nodeseek-user-radar/issues" target="_blank" rel="noopener">误标与建议反馈</a> ·
+        仅基于公开数据，仅供浏览参考
       </div>
     </footer>
 

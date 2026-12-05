@@ -1,0 +1,12 @@
+name: 规则建议 / Bug 反馈
+description: 提出规则阈值优化建议、样式问题或功能改进
+title: "[反馈] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述或改进建议
+      description: 请尽量附上浏览器/油猴版本及截图（如有）。
+    validations:
+      required: true

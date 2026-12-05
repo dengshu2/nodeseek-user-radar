@@ -114,9 +114,9 @@ export function analyzeL1(user: L1UserInfo): L1Analysis {
 }
 
 const DISPUTE_ASSET_RULES: Array<{ label: string; pattern: RegExp }> = [
-  { label: 'AI 成品号/订阅', pattern: /claude|chatgpt|gpt\s*plus|openai|codex|cursor|gemini\s*pro|copilot|成品号|api\s*号/i },
+  { label: 'AI 成品号/订阅', pattern: /(?:claude|chatgpt|gpt\s*plus|openai|codex|cursor|gemini\s*pro|copilot)\s*(?:号|账号|成品|订阅|代充|合租|拼车|pro|plus|team|max)|成品号|api\s*号/i },
   { label: '拼车/合租', pattern: /拼车|合租|车位|发车|上车|家庭组/i },
-  { label: '甲骨文/云账号', pattern: /甲骨文|oracle|龟壳|gcp|aws\s*号|azure\s*号|do\s*号/i },
+  { label: '甲骨文/云账号', pattern: /甲骨文|龟壳|(?:oracle|gcp|aws|azure|do)\s*(?:号|账号|成品|鸡)/i },
   { label: '虚拟卡/代充', pattern: /虚拟卡|代充|代付|代开|u\s*卡|bybit|wise/i },
 ];
 

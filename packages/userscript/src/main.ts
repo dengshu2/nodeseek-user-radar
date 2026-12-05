@@ -1,20 +1,20 @@
 import { analyzeL1, detectPostContext } from './l1-analyzer';
 import { RadarDataClient } from './l2-client';
-import type { RadarConfig } from './types';
+import type { L1Analysis, RadarConfig, RssUserRecord } from './types';
 import { injectStyles, renderInlineBadges, renderOpBanners } from './ui';
 
 declare function GM_getValue<T>(key: string, fallback: T): T;
 declare function GM_setValue(key: string, value: unknown): void;
 declare function GM_registerMenuCommand(name: string, fn: () => void): void;
 
-const DEFAULT_DATA_BASE_URL = ''; // 发布到 GitHub Pages / Cloudflare Pages 后填入例如 https://your-site.pages.dev/data
+const DEFAULT_DATA_BASE_URL = 'https://radar.dengshu.ovh/data';
 
 const config: RadarConfig = {
-  dataBaseUrl: GM_getValue<string>('cfg_data_base_url', DEFAULT_DATA_BASE_URL),
+  dataBaseUrl: GM_getValue<string>('cfg_data_base_url', DEFAULT_DATA_BASE_URL) || DEFAULT_DATA_BASE_URL,
   enableRssEnrichment: GM_getValue<boolean>('cfg_enable_rss', true),
   opOnly: GM_getValue<boolean>('cfg_op_only', false),
   showTopStatsLine: GM_getValue<boolean>('cfg_show_top_stats', true),
-  requestIntervalMs: 400,
+  requestIntervalMs: 160,
   cacheTtlMs: 12 * 60 * 60 * 1000,
 };
 
@@ -22,6 +22,45 @@ injectStyles();
 
 const client = new RadarDataClient(config);
 const postCtx = detectPostContext();
+
+// 批量合帧渲染队列：把短时间内陆续返回的多层楼合并成 1~2 波一起淡入，避免逐个蹦出的视觉割裂
+interface PendingRender {
+  linkEl: HTMLElement;
+  username: string;
+  l1: L1Analysis | null;
+  l2: RssUserRecord | null;
+}
+const pendingRenders = new Map<HTMLElement, PendingRender>();
+let batchTimer: number | null = null;
+
+function flushPendingRenders(): void {
+  batchTimer = null;
+  if (pendingRenders.size === 0) return;
+  const items = Array.from(pendingRenders.values());
+  pendingRenders.clear();
+  window.requestAnimationFrame(() => {
+    for (const it of items) {
+      renderInlineBadges(it.linkEl, it.username, it.l1, it.l2, config.showTopStatsLine);
+    }
+  });
+}
+
+function enqueueRender(
+  linkEl: HTMLElement,
+  username: string,
+  l1: L1Analysis | null,
+  l2: RssUserRecord | null,
+  immediate = false
+): void {
+  if (immediate) {
+    renderInlineBadges(linkEl, username, l1, l2, config.showTopStatsLine);
+    return;
+  }
+  pendingRenders.set(linkEl, { linkEl, username, l1, l2 });
+  if (batchTimer === null) {
+    batchTimer = window.setTimeout(flushPendingRenders, 150);
+  }
+}
 
 async function processAuthorLink(linkEl: HTMLElement): Promise<void> {
   if (linkEl.dataset.nsrProcessed) return;
@@ -39,13 +78,26 @@ async function processAuthorLink(linkEl: HTMLElement): Promise<void> {
   const uid = match[1];
   const username = (linkEl.textContent || '').trim();
 
-  const [l1Raw, l2Record] = await Promise.all([
-    client.fetchL1(uid),
-    client.fetchL2(username),
-  ]);
+  // 1. 缓存命中时同步首帧渲染（刷新页面 0ms 直出）
+  const cachedL1 = client.getL1Cached(uid);
+  const cachedL2 = client.getL2Cached(username);
+  let l1Analysis: L1Analysis | null = cachedL1 ? analyzeL1(cachedL1) : null;
+  let l2Record: RssUserRecord | null = cachedL2 === undefined ? null : cachedL2;
 
-  const l1Analysis = l1Raw ? analyzeL1(l1Raw) : null;
-  renderInlineBadges(linkEl, username, l1Analysis, l2Record, config.showTopStatsLine);
+  if (l1Analysis || l2Record) {
+    enqueueRender(linkEl, username, l1Analysis, l2Record, true);
+  }
+
+  // 2. 并发拉取未命中的 L1 / L2（L1 为 2 并发温和限流，L2 为 CDN 静态分片并发拉取）
+  const l1Promise = cachedL1 ? Promise.resolve(cachedL1) : client.fetchL1(uid);
+  const l2Promise = cachedL2 !== undefined ? Promise.resolve(cachedL2) : client.fetchL2(username);
+
+  const [l1Raw, l2Final] = await Promise.all([l1Promise, l2Promise]);
+  l1Analysis = l1Raw ? analyzeL1(l1Raw) : null;
+  l2Record = l2Final;
+
+  // 楼主立即渲染，评论楼层走 150ms 批量合帧淡入，视觉更整体自然
+  enqueueRender(linkEl, username, l1Analysis, l2Record, !isComment || Boolean(cachedL1));
 
   if (!isComment) {
     renderOpBanners(metaInfo, l1Analysis, l2Record, postCtx);
@@ -60,7 +112,7 @@ const io = new IntersectionObserver(
       void processAuthorLink(entry.target as HTMLElement);
     }
   },
-  { rootMargin: '200px 0px' }
+  { rootMargin: '320px 0px' }
 );
 
 function scanAuthors(): void {
@@ -72,7 +124,11 @@ function scanAuthors(): void {
     link.dataset.nsrObserved = '1';
 
     const isComment = link.closest('.comment-item, .comments > li') !== null;
-    if (!isComment) {
+    const uid = (link.getAttribute('href') || '').match(/\/space\/(\d+)/)?.[1];
+    const hasL1Cache = Boolean(uid && client.getL1Cached(uid));
+
+    // 楼主或已命中本地缓存的楼层直接跳过 IntersectionObserver 同步渲染
+    if (!isComment || hasL1Cache) {
       void processAuthorLink(link);
     } else if (!config.opOnly) {
       io.observe(link);
@@ -83,7 +139,7 @@ function scanAuthors(): void {
 let scanTimer: number | null = null;
 const mo = new MutationObserver(() => {
   if (scanTimer) window.clearTimeout(scanTimer);
-  scanTimer = window.setTimeout(scanAuthors, 250);
+  scanTimer = window.setTimeout(scanAuthors, 200);
 });
 mo.observe(document.body, { childList: true, subtree: true });
 
@@ -96,7 +152,7 @@ GM_registerMenuCommand(
 );
 GM_registerMenuCommand('设置公开 RSS 静态数据源地址', () => {
   const next = window.prompt(
-    '请输入静态数据目录 URL（如 https://your-site.pages.dev/data，留空则仅用纯本地模式）：',
+    '请输入静态数据目录 URL（默认 https://radar.dengshu.ovh/data）：',
     config.dataBaseUrl
   );
   if (next !== null) {
@@ -112,7 +168,7 @@ GM_registerMenuCommand(
   }
 );
 GM_registerMenuCommand(
-  `顶部公开资料行：当前${config.showTopStatsLine ? '显示' : '隐藏'}`,
+  `用户名旁精简资料：当前${config.showTopStatsLine ? '显示' : '隐藏'}`,
   () => {
     GM_setValue('cfg_show_top_stats', !config.showTopStatsLine);
     location.reload();

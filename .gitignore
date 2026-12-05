@@ -8,4 +8,6 @@ __pycache__/
 *.pyc
 packages/site/public/data/shards/
 packages/site/public/data/meta.json
+packages/site/public/nodeseek-user-radar.user.js
+packages/site/public/nodeseek-user-radar.meta.js
 packages/pipeline/output/

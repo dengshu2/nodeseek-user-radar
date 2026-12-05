@@ -1,0 +1,33 @@
+name: 误标 / 曝光帖已和解反馈
+description: 反馈账号误标、曝光帖已澄清/和解，或白名单遗漏
+title: "[误标反馈] "
+labels: ["rule-tuning"]
+body:
+  - type: input
+    id: username
+    attributes:
+      label: 涉及的 NodeSeek 用户名
+      placeholder: 例如 example_user
+    validations:
+      required: true
+  - type: dropdown
+    id: tag
+    attributes:
+      label: 涉及的标签
+      options:
+        - 曝光提及
+        - 成长较快 / 偏快
+        - 静默后活跃
+        - 交易高频
+        - 福利分享
+        - 高争议品类提示
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: detail
+    attributes:
+      label: 具体说明与原帖链接
+      description: 如为曝光帖已和解/澄清，请附上对应帖子链接，核实后会尽快调整规则或更新白名单。
+    validations:
+      required: true

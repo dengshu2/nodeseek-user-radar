@@ -21,6 +21,7 @@ interface CacheEntry<T> {
 
 class LocalL1Cache {
   private mem: Record<string, CacheEntry<L1UserInfo>> | null = null;
+  private persistTimer: number | null = null;
   constructor(private ttlMs: number) {}
 
   private load(): Record<string, CacheEntry<L1UserInfo>> {
@@ -60,10 +61,26 @@ class LocalL1Cache {
 
   clear(): void {
     this.mem = {};
+    if (this.persistTimer) {
+      window.clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
     GM_setValue(L1_CACHE_KEY, '{}');
   }
 
   private persist(): void {
+    if (this.persistTimer) window.clearTimeout(this.persistTimer);
+    this.persistTimer = window.setTimeout(() => {
+      this.flush();
+    }, 300);
+  }
+
+  flush(): void {
+    if (this.persistTimer) {
+      window.clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
+    if (!this.mem) return;
     try {
       GM_setValue(L1_CACHE_KEY, JSON.stringify(this.mem));
     } catch {
@@ -75,8 +92,10 @@ class LocalL1Cache {
 export class RadarDataClient {
   private l1Cache: LocalL1Cache;
   private l1Inflight = new Map<string, Promise<L1UserInfo | null>>();
-  private l1Queue: Promise<unknown> = Promise.resolve();
-  private lastL1ReqAt = 0;
+  private l1Waiters: Array<() => void> = [];
+  private l1Active = 0;
+  private readonly l1MaxConcurrency = 2;
+  private nextSlotAt = 0;
 
   // L2 静态分片按 shardId ('00'..'ff') 内存缓存（单次会话最多拉取极少分片，每片 ~15KB）
   private shardCache = new Map<string, Record<string, RssUserRecord> | null>();
@@ -84,11 +103,45 @@ export class RadarDataClient {
 
   constructor(private config: RadarConfig) {
     this.l1Cache = new LocalL1Cache(config.cacheTtlMs);
+    window.addEventListener('pagehide', () => this.l1Cache.flush());
+  }
+
+  private async acquireL1Slot(): Promise<void> {
+    if (this.l1Active >= this.l1MaxConcurrency) {
+      await new Promise<void>((resolve) => this.l1Waiters.push(resolve));
+    }
+    this.l1Active++;
+    const now = Date.now();
+    const wait = Math.max(0, this.nextSlotAt - now);
+    this.nextSlotAt = Math.max(now, this.nextSlotAt) + this.config.requestIntervalMs;
+    if (wait > 0) {
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+
+  private releaseL1Slot(): void {
+    this.l1Active--;
+    const next = this.l1Waiters.shift();
+    if (next) next();
   }
 
   clearCache(): void {
     this.l1Cache.clear();
     this.shardCache.clear();
+  }
+
+  getL1Cached(uid: string): L1UserInfo | null {
+    return this.l1Cache.get(uid);
+  }
+
+  getL2Cached(username: string): RssUserRecord | null | undefined {
+    if (!this.config.enableRssEnrichment || !this.config.dataBaseUrl) return null;
+    const clean = username.trim().toLowerCase();
+    if (!clean) return null;
+    const shardId = fnv1aShard(clean);
+    if (!this.shardCache.has(shardId)) return undefined;
+    const shard = this.shardCache.get(shardId);
+    return shard ? (shard[clean] ?? null) : null;
   }
 
   fetchL1(uid: string): Promise<L1UserInfo | null> {
@@ -97,11 +150,8 @@ export class RadarDataClient {
     const existing = this.l1Inflight.get(uid);
     if (existing) return existing;
 
-    const task = this.l1Queue.then(async (): Promise<L1UserInfo | null> => {
-      const wait = Math.max(0, this.config.requestIntervalMs - (Date.now() - this.lastL1ReqAt));
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      this.lastL1ReqAt = Date.now();
-
+    const task = (async (): Promise<L1UserInfo | null> => {
+      await this.acquireL1Slot();
       try {
         const resp = await fetch(`/api/account/getInfo/${encodeURIComponent(uid)}`, {
           method: 'GET',
@@ -128,12 +178,12 @@ export class RadarDataClient {
       } catch {
         return null;
       } finally {
+        this.releaseL1Slot();
         this.l1Inflight.delete(uid);
       }
-    });
+    })();
 
     this.l1Inflight.set(uid, task);
-    this.l1Queue = task.catch(() => {});
     return task;
   }
 
@@ -177,20 +227,19 @@ export class RadarDataClient {
                 // fall through
               }
             }
-            this.shardCache.set(shardId, null);
+            if (res.status === 404) {
+              this.shardCache.set(shardId, null);
+            }
             resolve(null);
           },
           onerror: () => {
-            this.shardCache.set(shardId, null);
             resolve(null);
           },
           ontimeout: () => {
-            this.shardCache.set(shardId, null);
             resolve(null);
           },
         });
       } catch {
-        this.shardCache.set(shardId, null);
         resolve(null);
       }
     }).finally(() => {

@@ -12,6 +12,7 @@
     "build:site": "npm --workspace=packages/site run build",
     "dev:site": "npm --workspace=packages/site run dev",
     "build": "npm run build:userscript && npm run build:site",
+    "deploy": "npm run build && rsync -avz --delete --exclude='data' packages/site/dist/ HostHatch:/srv/stacks/static-www/nodeseek-user-radar/",
     "pipeline:export": "python3 packages/pipeline/export_shards.py --out packages/site/public/data"
   },
   "license": "MIT"

@@ -64,7 +64,8 @@ function escapeHtml(text: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 async function loadMeta(): Promise<void> {
@@ -173,3 +174,28 @@ form.addEventListener('submit', async (ev) => {
 });
 
 void loadMeta();
+
+const copyBtn = document.getElementById('copy-script-url');
+if (copyBtn) {
+  copyBtn.addEventListener('click', async () => {
+    const scriptUrl = new URL('./nodeseek-user-radar.user.js', window.location.href).href;
+    try {
+      await navigator.clipboard.writeText(scriptUrl);
+      const orig = copyBtn.textContent;
+      copyBtn.textContent = '已复制安装链接 ✓';
+      window.setTimeout(() => {
+        copyBtn.textContent = orig;
+      }, 2000);
+    } catch {
+      window.prompt('请复制以下安装链接到 Tampermonkey → Utilities → Install from URL：', scriptUrl);
+    }
+  });
+}
+
+// 支持 URL 参数直查：例如 https://radar.dengshu.ovh/?u=酒神
+const initialUser = new URLSearchParams(window.location.search).get('u')?.trim();
+if (initialUser) {
+  input.value = initialUser;
+  form.requestSubmit();
+  document.getElementById('self-check')?.scrollIntoView({ behavior: 'smooth' });
+}
