@@ -6,10 +6,10 @@ body:
   - type: input
     id: username
     attributes:
-      label: 涉及的 NodeSeek 用户名
-      placeholder: 例如 example_user
+      label: 涉及的 NodeSeek 用户名或 UID（可选脱敏）
+      placeholder: 例如 example_user 或 /space/12345（如不愿公开用户名可留空并说明联系途径）
     validations:
-      required: true
+      required: false
   - type: dropdown
     id: tag
     attributes:
@@ -17,7 +17,6 @@ body:
       options:
         - 曝光提及
         - 成长较快 / 偏快
-        - 静默后活跃
         - 交易高频
         - 福利分享
         - 其他

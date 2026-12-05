@@ -23,10 +23,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-# 管理员/官方系统号白名单：避免曝光帖里 @管理员 锁帖导致误标
+# 管理员/官方系统号白名单：避免曝光帖里 @管理员 锁帖/封号导致误标
 ADMIN_WHITELIST = {
     "admin",
     "酒神",
+    "福尔摩斯",
     "nodeseek",
     "nsadmin",
     "moderator",
@@ -59,12 +60,18 @@ WITH base AS (
     countIf(
       pub_date >= now() - INTERVAL 180 DAY
       AND category = 'trade'
-      AND match(title, '(?i)^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*(?:(?:高?溢价|诚心|明盘|带价|\\d+(?:\\.\\d+)?\\s*[rR元刀uU]?)\\s*)?(?:收|求购|求收)')
+      AND (
+        match(title, '(?i)^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*(?:(?:高?溢价|诚心|明盘|带价|\\d+(?:\\.\\d+)?\\s*[rR元刀uU]?)\\s*)?(?:收|求购|求收|求|蹲)')
+        OR match(title, '求.{0,6}(?:台|个|只|枚|份|鸡)|求购|诚心收|溢价收|高价收|蹲一个|蹲个')
+      )
     ) AS buy_180d,
     countIf(
       pub_date >= now() - INTERVAL 180 DAY
       AND category = 'trade'
-      AND NOT match(title, '(?i)^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*(?:(?:高?溢价|诚心|明盘|带价|\\d+(?:\\.\\d+)?\\s*[rR元刀uU]?)\\s*)?(?:收|求购|求收)')
+      AND NOT (
+        match(title, '(?i)^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*(?:(?:高?溢价|诚心|明盘|带价|\\d+(?:\\.\\d+)?\\s*[rR元刀uU]?)\\s*)?(?:收|求购|求收|求|蹲)')
+        OR match(title, '求.{0,6}(?:台|个|只|枚|份|鸡)|求购|诚心收|溢价收|高价收|蹲一个|蹲个')
+      )
       AND match(title, '(?i)(?:^|[\\s【\\[])(?:出|出售|卖|转让|割爱|明盘|低价出|折价出|平价出|溢价出|出个|出一台|出一只|出鸡)|(?:明盘|带价出|剩余价值出|原油出|原邮出|push出|改邮出)')
     ) AS sell_180d,
     countIf(pub_date >= now() - INTERVAL 180 DAY AND category = 'promotion') AS promo_180d,
@@ -135,7 +142,7 @@ raw AS (
   FROM nodeseek.posts
   WHERE category = 'expose'
     AND pub_date >= now() - INTERVAL 365 DAY
-    AND NOT match(title, '(?i)AI|水贴|刷屏|灌水|脚本|机器人|澄清|已解决|已退|撤回|误会')
+    AND NOT match(title, '(?i)AI水贴|AI灌水|AI生成|AI回复|水贴|刷屏|灌水|脚本刷|机器人|澄清|已解决|已退|撤回|误会|管理能不能|请管理|@管理|建议封禁|封号申请|人身攻击')
 )
 SELECT
   lower(m) AS target_author,
@@ -225,18 +232,16 @@ def build_compact_record(
     trade_dir = None
     if not is_promo and trade_180d >= 20 and trade_ratio >= 0.5:
         tags.append("high_freq_trade")
-        if sell_180d >= buy_180d * 2:
+        if sell_180d == 0 and buy_180d == 0:
+            trade_dir = None
+        elif sell_180d >= buy_180d * 2:
             trade_dir = "sell"
         elif buy_180d >= sell_180d * 2:
             trade_dir = "buy"
         else:
             trade_dir = "both"
 
-    # 4. 长期静默后活跃
-    if gap_days >= 180 and (posts_30d >= 3 or trade_30d >= 2):
-        tags.append("dormant_revival")
-
-    # 5. 曝光板提及（过滤管理员白名单，按小写匹配）
+    # 4. 曝光板提及（过滤管理员白名单，按小写匹配）
     exposes = []
     if author.lower() not in ADMIN_WHITELIST:
         exposes = expose_map.get(author.lower(), [])[:5]

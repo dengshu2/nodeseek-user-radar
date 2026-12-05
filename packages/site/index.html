@@ -46,7 +46,7 @@
       <section id="self-check" class="card">
         <h2>二、单用户自检查询（透明复核）</h2>
         <p class="muted">
-          输入任意 NodeSeek 用户名，查看该账号在当前公开 RSS 归档中命中的客观统计与标签说明（前端直接按 FNV-1a 哈希拉取静态分片，不经过任何追踪服务器；本页不提供全站负面榜单或整表导出）。
+          输入任意 NodeSeek 用户名，查看该账号在当前公开 RSS 归档中命中的客观统计与标签说明（前端按 FNV-1a 哈希拉取静态分片，不经过追踪服务器；本展示站不提供全站负面榜单界面或一键整表导出，请勿恶意抓取二次搬运）。
         </p>
         <form id="lookup-form" class="lookup-form">
           <input
@@ -102,25 +102,25 @@
                 <td><span class="tag tag-info">🔁 交易高频</span></td>
                 <td>中性 · L2 (RSS)</td>
                 <td>近 180 天 <code>trade ≥ 20</code> 且占同期主题帖 ≥ 50%</td>
-                <td>标注买卖方向（偏出售/偏收购/双边）；自动排除官方推广与低占比折腾玩家</td>
+                <td>标注买卖方向（偏出/偏收/双边）；自动排除官方推广与低占比折腾玩家</td>
+              </tr>
+              <tr>
+                <td><span class="tag tag-info">🏢 官方推广账号</span></td>
+                <td>中性 · L2 (RSS)</td>
+                <td>近 180 天 <code>promotion ≥ 2</code> 帖</td>
+                <td>与个人交易用户做清晰隔离，不计入“交易高频”</td>
               </tr>
               <tr>
                 <td><span class="tag tag-warn">⚡ 成长较快</span></td>
                 <td>提示 · L1 (本地)</td>
                 <td>注册 ≤ 240 天且 Lv.2+，低于同级天数参考线或日均净增 ≥ 18/25 鸡腿</td>
-                <td>注册满 240 天老号自动豁免；高获赞创作者自动降级；仅出售帖弹顶部提醒，收购帖不打扰</td>
-              </tr>
-              <tr>
-                <td><span class="tag tag-warn">🔄 长期静默后活跃</span></td>
-                <td>提示 · L2 (RSS)</td>
-                <td>历史公开主题帖断档 ≥ 180 天，近 30 天新增 ≥ 3 帖或 ≥ 2 交易帖</td>
-                <td>明确备注“RSS 不含权限帖与回帖，对方可能一直潜水回复”</td>
+                <td>注册满 240 天老号与管理员自动豁免；高获赞创作者自动降级；仅未结单出售帖弹顶部提醒</td>
               </tr>
               <tr>
                 <td><span class="tag tag-high">📌 曝光板有提及</span></td>
                 <td>提示 · L2 (RSS)</td>
-                <td><code>expose</code> 剔除水贴/AI 举报、澄清/已解决帖及邮箱/TG 噪音后按小写精确匹配站内作者</td>
-                <td><strong>绝不定性为骗子</strong>，强制附原帖链接并注明含纠纷/澄清/误提及</td>
+                <td><code>expose</code> 剔除水贴/AI/召唤管理及澄清已解决帖后按小写精确匹配站内作者</td>
+                <td><strong>绝不定性为骗子</strong>，管理员自动豁免，强制附原帖链接并注明含纠纷/澄清/误提及</td>
               </tr>
             </tbody>
           </table>

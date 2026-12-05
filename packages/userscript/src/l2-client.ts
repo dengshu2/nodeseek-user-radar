@@ -92,6 +92,8 @@ class LocalL1Cache {
 export class RadarDataClient {
   private l1Cache: LocalL1Cache;
   private l1Inflight = new Map<string, Promise<L1UserInfo | null>>();
+  private l1FailedUntil = new Map<string, number>();
+  private l1BackoffUntil = 0;
   private l1Waiters: Array<() => void> = [];
   private l1Active = 0;
   private readonly l1MaxConcurrency = 2;
@@ -147,18 +149,34 @@ export class RadarDataClient {
   fetchL1(uid: string): Promise<L1UserInfo | null> {
     const cached = this.l1Cache.get(uid);
     if (cached) return Promise.resolve(cached);
+    const now = Date.now();
+    if (now < this.l1BackoffUntil) return Promise.resolve(null);
+    const failedUntil = this.l1FailedUntil.get(uid) || 0;
+    if (now < failedUntil) return Promise.resolve(null);
     const existing = this.l1Inflight.get(uid);
     if (existing) return existing;
 
     const task = (async (): Promise<L1UserInfo | null> => {
       await this.acquireL1Slot();
+      if (Date.now() < this.l1BackoffUntil) return null;
       try {
         const resp = await fetch(`/api/account/getInfo/${encodeURIComponent(uid)}`, {
           method: 'GET',
           credentials: 'same-origin',
           headers: { Accept: 'application/json' },
         });
-        if (!resp.ok) return null;
+        if (resp.status === 429 || resp.status === 403) {
+          // 触发站内限流/风控时全局退避 30 秒，避免持续打接口
+          const retryAfter = Number(resp.headers.get('Retry-After') || 0);
+          const pauseMs = retryAfter > 0 ? Math.min(120000, retryAfter * 1000) : 30000;
+          this.l1BackoffUntil = Date.now() + pauseMs;
+          this.l1FailedUntil.set(uid, Date.now() + 5 * 60 * 1000);
+          return null;
+        }
+        if (!resp.ok) {
+          this.l1FailedUntil.set(uid, Date.now() + 5 * 60 * 1000);
+          return null;
+        }
         const json = await resp.json();
         if (json?.success && json?.detail) {
           const detail: L1UserInfo = {
@@ -170,12 +188,15 @@ export class RadarDataClient {
             fans: Number(json.detail.fans || 0),
             follows: Number(json.detail.follows || 0),
             rank: typeof json.detail.rank === 'number' ? json.detail.rank : undefined,
+            isAdmin: Boolean(json.detail.isAdmin),
           };
           this.l1Cache.set(uid, detail);
           return detail;
         }
+        this.l1FailedUntil.set(uid, Date.now() + 5 * 60 * 1000);
         return null;
       } catch {
+        this.l1FailedUntil.set(uid, Date.now() + 60 * 1000);
         return null;
       } finally {
         this.releaseL1Slot();

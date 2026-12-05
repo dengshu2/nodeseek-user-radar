@@ -2,7 +2,7 @@
 // @name         NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @name:zh-CN   NodeSeek User Radar (公开 RSS 画像与交易辅助雷达)
 // @namespace    https://github.com/dengshu2/nodeseek-user-radar
-// @version      0.2.2
+// @version      0.2.3
 // @description  基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @description:zh-CN 基于公开资料与公开 RSS 主题帖归档的客观统计标签与交易辅助提示（可一键切换纯本地模式，仅供浏览参考）
 // @author       dengshu2
@@ -43,10 +43,12 @@
     const nComment = Number(user.nComment || 0);
     const fans = Number(user.fans || 0);
     const follows = Number(user.follows || 0);
+    const isAdmin = Boolean(user.isAdmin);
     const totalAct = nPost + nComment;
     if (!joinDays) {
       return {
         severity: "normal",
+        isAdmin,
         rank,
         joinDays: null,
         coin,
@@ -71,7 +73,7 @@
     const isHighQualityCreator = totalAct >= 15 && extraPerAct >= QUALITY_EXEMPT_EXTRA_PER_ACT || fans >= 25 && stardust >= 80 && dailyAct < 25;
     const reasons = [];
     let severity = "normal";
-    if (rank >= 2 && joinDays <= VETERAN_EXEMPT_DAYS) {
+    if (!isAdmin && rank >= 2 && joinDays <= VETERAN_EXEMPT_DAYS) {
       const th = LEVEL_DAY_THRESHOLDS[rank] || LEVEL_DAY_THRESHOLDS[6];
       if (joinDays <= th.high && netCoinPerDay >= 16) {
         severity = "high";
@@ -98,6 +100,7 @@
     }
     return {
       severity,
+      isAdmin,
       rank,
       joinDays,
       coin,
@@ -122,17 +125,19 @@
     const categoryHref = categoryLink?.getAttribute("href") || "";
     const categoryText = (categoryLink?.textContent || "").trim();
     const isTradeBoard = /\/categories\/trade\b/i.test(categoryHref) || categoryText === "\u4EA4\u6613";
-    const isBuyIntent = /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*(?:(?:高?溢价|诚心|明盘|带价|\d+(?:\.\d+)?\s*[rR元刀uU]?)\s*)?(?:收|求购|求收)/i.test(
+    const isBuyIntent = /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*(?:(?:高?溢价|诚心|明盘|带价|\d+(?:\.\d+)?\s*[rR元刀uU]?)\s*)?(?:收|求购|求收|求|蹲)/i.test(
       title
-    ) || /(?:求购|诚心收|溢价收|高价收|收一台|收一只)/.test(title);
+    ) || /(?:求.{0,6}(?:台|个|只|枚|份|鸡)|求购|诚心收|溢价收|高价收|蹲一个|蹲个|收一台|收一只)/.test(title);
     const isSellIntent = !isBuyIntent && (/(?:^|[\s【\[])(?:出|出售|卖|转让|割爱|明盘|低价出|折价出|平价出|溢价出|出个|出一台|出一只|出鸡)/i.test(
       title
     ) || /(?:明盘|带价出|剩余价值出|原油出|原邮出|push出|改邮出)/i.test(title));
+    const isClosedTrade = /(?:已出|已收|已收到|已卖|已售|不收了|已封帖|已结束|封帖)/i.test(title) || /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*不出/.test(title);
     return {
       title,
       isTradeBoard,
       isSellIntent,
-      isBuyIntent
+      isBuyIntent,
+      isClosedTrade
     };
   }
 
@@ -218,6 +223,8 @@
     }
     l1Cache;
     l1Inflight = /* @__PURE__ */ new Map();
+    l1FailedUntil = /* @__PURE__ */ new Map();
+    l1BackoffUntil = 0;
     l1Waiters = [];
     l1Active = 0;
     l1MaxConcurrency = 2;
@@ -261,17 +268,32 @@
     fetchL1(uid) {
       const cached = this.l1Cache.get(uid);
       if (cached) return Promise.resolve(cached);
+      const now = Date.now();
+      if (now < this.l1BackoffUntil) return Promise.resolve(null);
+      const failedUntil = this.l1FailedUntil.get(uid) || 0;
+      if (now < failedUntil) return Promise.resolve(null);
       const existing = this.l1Inflight.get(uid);
       if (existing) return existing;
       const task = (async () => {
         await this.acquireL1Slot();
+        if (Date.now() < this.l1BackoffUntil) return null;
         try {
           const resp = await fetch(`/api/account/getInfo/${encodeURIComponent(uid)}`, {
             method: "GET",
             credentials: "same-origin",
             headers: { Accept: "application/json" }
           });
-          if (!resp.ok) return null;
+          if (resp.status === 429 || resp.status === 403) {
+            const retryAfter = Number(resp.headers.get("Retry-After") || 0);
+            const pauseMs = retryAfter > 0 ? Math.min(12e4, retryAfter * 1e3) : 3e4;
+            this.l1BackoffUntil = Date.now() + pauseMs;
+            this.l1FailedUntil.set(uid, Date.now() + 5 * 60 * 1e3);
+            return null;
+          }
+          if (!resp.ok) {
+            this.l1FailedUntil.set(uid, Date.now() + 5 * 60 * 1e3);
+            return null;
+          }
           const json = await resp.json();
           if (json?.success && json?.detail) {
             const detail = {
@@ -282,13 +304,16 @@
               nComment: Number(json.detail.nComment || 0),
               fans: Number(json.detail.fans || 0),
               follows: Number(json.detail.follows || 0),
-              rank: typeof json.detail.rank === "number" ? json.detail.rank : void 0
+              rank: typeof json.detail.rank === "number" ? json.detail.rank : void 0,
+              isAdmin: Boolean(json.detail.isAdmin)
             };
             this.l1Cache.set(uid, detail);
             return detail;
           }
+          this.l1FailedUntil.set(uid, Date.now() + 5 * 60 * 1e3);
           return null;
         } catch {
+          this.l1FailedUntil.set(uid, Date.now() + 60 * 1e3);
           return null;
         } finally {
           this.releaseL1Slot();
@@ -558,6 +583,8 @@
       z-index: 99999;
       width: 344px;
       max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
       padding: 14px 16px;
       border-radius: 10px;
       background: #ffffff;
@@ -618,21 +645,27 @@
     return String(n);
   }
   function formatTradeLine(l2) {
-    const pct = l2.a180 ? Math.round(l2.t180 / l2.a180 * 100) : 0;
-    if (l2.t180 === 0) return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 0`;
-    if (l2.s180 === 0 && l2.b180 === 0) {
-      return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 ${l2.t180}\uFF08\u5360\u540C\u671F ${pct}%\uFF09`;
+    const t180 = Number(l2.t180 || 0);
+    const s180 = Number(l2.s180 || 0);
+    const b180 = Number(l2.b180 || 0);
+    const a180 = Number(l2.a180 || 0);
+    const pct = a180 ? Math.round(t180 / a180 * 100) : 0;
+    if (t180 === 0) return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 0`;
+    if (s180 === 0 && b180 === 0) {
+      return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 ${t180}\uFF08\u5360\u540C\u671F ${pct}%\uFF09`;
     }
-    return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 ${l2.t180}\uFF08\u51FA ${l2.s180} / \u6536 ${l2.b180}\uFF0C\u5360\u540C\u671F ${pct}%\uFF09`;
+    return `\u8FD1 180 \u5929\u4EA4\u6613\u5E16 ${t180}\uFF08\u51FA ${s180} / \u6536 ${b180}\uFF0C\u5360\u540C\u671F ${pct}%\uFF09`;
   }
   function tradeDirText(dir) {
-    if (dir === "sell") return "\u504F\u51FA";
-    if (dir === "buy") return "\u504F\u6536";
-    return "\u53CC\u8FB9";
+    if (dir === "sell") return "\xB7\u504F\u51FA";
+    if (dir === "buy") return "\xB7\u504F\u6536";
+    if (dir === "both") return "\xB7\u53CC\u8FB9";
+    return "";
   }
   function collectPills(l1, l2) {
     const pills = [];
-    const hasExpose = Boolean(l2?.exp && l2.exp.length > 0);
+    const isAdmin = Boolean(l1?.isAdmin);
+    const hasExpose = !isAdmin && Boolean(l2?.exp && l2.exp.length > 0);
     if (hasExpose) {
       pills.push({ text: `\u66DD\u5149\u63D0\u53CA(${l2.exp.length})`, tone: "high" });
     }
@@ -641,13 +674,10 @@
     } else if (l1 && l1.severity === "medium") {
       pills.push({ text: "\u6210\u957F\u504F\u5FEB", tone: "medium" });
     }
-    if (l2?.tags.includes("dormant_revival")) {
-      pills.push({ text: `\u9759\u9ED8${l2.gap}\u5929\u540E\u6D3B\u8DC3`, tone: "medium" });
-    }
     if (l2?.tags.includes("official_promo")) {
       pills.push({ text: "\u5B98\u65B9\u63A8\u5E7F", tone: "info" });
     } else if (l2?.tags.includes("high_freq_trade")) {
-      pills.push({ text: `\u4EA4\u6613\u9AD8\u9891\xB7${tradeDirText(l2.tdir)}`, tone: "info" });
+      pills.push({ text: `\u4EA4\u6613\u9AD8\u9891${tradeDirText(l2.tdir)}`, tone: "info" });
     }
     if (l2?.tags.includes("content_creator")) {
       pills.push({ text: "\u6D4B\u8BC4/\u6280\u672F", tone: "positive" });
@@ -671,6 +701,9 @@
     if (activePopover && !activePopover.contains(e.target)) {
       closePopover();
     }
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && activePopover) closePopover();
   });
   function openDetailPopover(anchor, username, l1, l2) {
     closePopover();
@@ -697,17 +730,24 @@
     `);
     }
     if (l2) {
+      const tp = Number(l2.tp || 0);
+      const am = Number(l2.am || 0);
+      const rv = Number(l2.rv || 0);
+      const tc = Number(l2.tc || 0);
+      const gw = Number(l2.gw || 0);
+      const gap = Number(l2.gap || 0);
+      const p30 = Number(l2.p30 || 0);
       const rssLines = [
         `<div><strong>\u516C\u5F00 RSS \u5F52\u6863\uFF082026-02-05 \u8D77\uFF09</strong></div>`,
-        `<div>\u5F52\u6863\u516C\u5F00\u5E16 ${l2.tp} \xB7 \u6D3B\u8DC3 ${l2.am} \u4E2A\u6708 \xB7 \u6D4B\u8BC4 ${l2.rv} / \u6280\u672F ${l2.tc} / \u798F\u5229 ${l2.gw}</div>`,
+        `<div>\u5F52\u6863\u516C\u5F00\u5E16 ${tp} \xB7 \u6D3B\u8DC3 ${am} \u4E2A\u6708 \xB7 \u6D4B\u8BC4 ${rv} / \u6280\u672F ${tc} / \u798F\u5229 ${gw}</div>`,
         `<div>${formatTradeLine(l2)}</div>`
       ];
-      if (l2.tags.includes("dormant_revival")) {
+      if (gap >= 90 && p30 > 0) {
         rssLines.push(
-          `<div>\u6B64\u524D ${l2.gap} \u5929\u65E0\u516C\u5F00\u4E3B\u9898\u5E16\uFF0C\u8FD1 30 \u5929\u65B0\u589E ${l2.p30} \u5E16\uFF08\u542B\u4EA4\u6613 ${l2.tr30} \u5E16\uFF1B\u6CE8\uFF1ARSS \u4E0D\u542B\u56DE\u5E16\uFF09</div>`
+          `<div style="opacity:.78;">\u8FD1 30 \u5929\u53D1\u5E16\u524D\u9759\u9ED8 ${gap} \u5929\uFF0C\u8FD1 30 \u5929\u65B0\u589E ${p30} \u5E16\uFF08\u4E0D\u542B\u6743\u9650\u5E16\u4E0E\u56DE\u5E16\uFF09</div>`
         );
       }
-      if (l2.exp && l2.exp.length > 0) {
+      if (!l1?.isAdmin && l2.exp && l2.exp.length > 0) {
         const links = l2.exp.map(
           (item) => `<div>\u2022 <a href="/post-${safePostId(item.id)}-1" target="_blank" rel="noopener">[${escapeHtml(item.d)}] ${escapeHtml(item.t)}</a></div>`
         ).join("");
@@ -816,25 +856,22 @@
     }
     const alerts = [];
     let tone = "info";
-    if (l2?.exp && l2.exp.length > 0) {
+    const isTradeContext = postCtx2.isTradeBoard || postCtx2.isSellIntent;
+    if (isTradeContext && !l1?.isAdmin && l2?.exp && l2.exp.length > 0) {
       tone = "high";
       const links = l2.exp.slice(0, 2).map(
         (e) => `<a href="/post-${safePostId(e.id)}-1" target="_blank" rel="noopener">[${escapeHtml(e.d)}] ${escapeHtml(e.t)}</a>`
       ).join(" \uFF5C ");
       alerts.push(
-        `<strong>\u66DD\u5149\u677F\u6709\u63D0\u53CA\uFF08${l2.exp.length} \u5E16\uFF09</strong>\uFF1A${links}\uFF08\u542B\u7EA0\u7EB7\u3001\u6F84\u6E05\u6216\u8BEF\u63D0\u53CA\uFF0C\u8BF7\u70B9\u51FB\u539F\u5E16\u81EA\u884C\u6838\u5B9E\uFF09`
+        `<strong>\u66DD\u5149\u677F\u6709\u63D0\u53CA\uFF08\u8FD1 365 \u5929\uFF0C\u5C55\u793A ${l2.exp.length} \u5E16\uFF09</strong>\uFF1A${links}\uFF08\u542B\u7EA0\u7EB7\u3001\u6F84\u6E05\u6216\u8BEF\u63D0\u53CA\uFF0C\u8BF7\u70B9\u51FB\u539F\u5E16\u81EA\u884C\u6838\u5B9E\uFF09`
       );
     }
-    const isFast = l1 && l1.severity !== "normal";
-    const isRevival = Boolean(l2?.tags.includes("dormant_revival"));
-    if ((isFast || isRevival) && !postCtx2.isBuyIntent && (postCtx2.isTradeBoard || postCtx2.isSellIntent)) {
-      if (l1?.severity === "high") tone = "high";
+    const isFast = l1 && !l1.isAdmin && l1.severity !== "normal";
+    if (isTradeContext && isFast && !postCtx2.isBuyIntent && !postCtx2.isClosedTrade) {
+      if (l1.severity === "high") tone = "high";
       else if (tone !== "high") tone = "medium";
-      const detailParts = [];
-      if (isFast && l1) detailParts.push(`Lv.${l1.rank} / \u6CE8\u518C ${l1.joinDays} \u5929 / \u65E5\u5747\u51C0\u589E ${l1.netCoinPerDay.toFixed(1)} \u9E21\u817F`);
-      if (isRevival && l2) detailParts.push(`\u6B64\u524D ${l2.gap} \u5929\u65E0\u516C\u5F00\u4E3B\u9898\u5E16\uFF0C\u8FD1 30 \u5929\u65B0\u589E ${l2.p30} \u5E16`);
       alerts.push(
-        `<strong>\u4EA4\u6613\u8F85\u52A9\u63D0\u9192</strong>\uFF1A${detailParts.join("\uFF1B")}\u3002\u5EFA\u8BAE\u70B9\u8FDB\u4E3B\u9875\u6838\u67E5\u5386\u53F2\u53D1\u5E16\uFF0C\u5927\u989D\u4EA4\u6613\u4F18\u5148\u8D70\u5B98\u65B9\u8BA4\u8BC1\u4E2D\u4ECB\u3002`
+        `<strong>\u4EA4\u6613\u8F85\u52A9\u63D0\u9192</strong>\uFF1ALv.${l1.rank} / \u6CE8\u518C ${l1.joinDays} \u5929 / \u65E5\u5747\u51C0\u589E ${l1.netCoinPerDay.toFixed(1)} \u9E21\u817F\u3002\u5EFA\u8BAE\u70B9\u8FDB\u4E3B\u9875\u6838\u67E5\u5386\u53F2\u53D1\u5E16\uFF0C\u5927\u989D\u4EA4\u6613\u4F18\u5148\u8D70\u5B98\u65B9\u8BA4\u8BC1\u4E2D\u4ECB\u3002`
       );
     }
     if (alerts.length === 0) return;

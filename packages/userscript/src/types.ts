@@ -7,10 +7,12 @@ export interface L1UserInfo {
   fans: number;
   follows: number;
   rank?: number;
+  isAdmin?: boolean;
 }
 
 export interface L1Analysis {
   severity: 'normal' | 'medium' | 'high';
+  isAdmin: boolean;
   rank: number;
   joinDays: number | null;
   coin: number;
@@ -38,7 +40,6 @@ export type RssTagCode =
   | 'content_creator'
   | 'giveaway_sharer'
   | 'high_freq_trade'
-  | 'dormant_revival'
   | 'expose_mentioned';
 
 export interface RssUserRecord {
@@ -66,6 +67,7 @@ export interface PostContext {
   isTradeBoard: boolean;
   isSellIntent: boolean;
   isBuyIntent: boolean;
+  isClosedTrade: boolean;
 }
 
 export interface RadarConfig {

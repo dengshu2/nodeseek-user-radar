@@ -28,11 +28,13 @@ export function analyzeL1(user: L1UserInfo): L1Analysis {
   const nComment = Number(user.nComment || 0);
   const fans = Number(user.fans || 0);
   const follows = Number(user.follows || 0);
+  const isAdmin = Boolean(user.isAdmin);
   const totalAct = nPost + nComment;
 
   if (!joinDays) {
     return {
       severity: 'normal',
+      isAdmin,
       rank,
       joinDays: null,
       coin,
@@ -68,7 +70,7 @@ export function analyzeL1(user: L1UserInfo): L1Analysis {
   const reasons: string[] = [];
   let severity: 'normal' | 'medium' | 'high' = 'normal';
 
-  if (rank >= 2 && joinDays <= VETERAN_EXEMPT_DAYS) {
+  if (!isAdmin && rank >= 2 && joinDays <= VETERAN_EXEMPT_DAYS) {
     const th = LEVEL_DAY_THRESHOLDS[rank] || LEVEL_DAY_THRESHOLDS[6];
     if (joinDays <= th.high && netCoinPerDay >= 16) {
       severity = 'high';
@@ -99,6 +101,7 @@ export function analyzeL1(user: L1UserInfo): L1Analysis {
 
   return {
     severity,
+    isAdmin,
     rank,
     joinDays,
     coin,
@@ -128,9 +131,9 @@ export function detectPostContext(): PostContext {
     /\/categories\/trade\b/i.test(categoryHref) || categoryText === '交易';
 
   const isBuyIntent =
-    /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*(?:(?:高?溢价|诚心|明盘|带价|\d+(?:\.\d+)?\s*[rR元刀uU]?)\s*)?(?:收|求购|求收)/i.test(
+    /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*(?:(?:高?溢价|诚心|明盘|带价|\d+(?:\.\d+)?\s*[rR元刀uU]?)\s*)?(?:收|求购|求收|求|蹲)/i.test(
       title
-    ) || /(?:求购|诚心收|溢价收|高价收|收一台|收一只)/.test(title);
+    ) || /(?:求.{0,6}(?:台|个|只|枚|份|鸡)|求购|诚心收|溢价收|高价收|蹲一个|蹲个|收一台|收一只)/.test(title);
   const isSellIntent =
     !isBuyIntent &&
     (/(?:^|[\s【\[])(?:出|出售|卖|转让|割爱|明盘|低价出|折价出|平价出|溢价出|出个|出一台|出一只|出鸡)/i.test(
@@ -138,10 +141,15 @@ export function detectPostContext(): PostContext {
     ) ||
       /(?:明盘|带价出|剩余价值出|原油出|原邮出|push出|改邮出)/i.test(title));
 
+  const isClosedTrade =
+    /(?:已出|已收|已收到|已卖|已售|不收了|已封帖|已结束|封帖)/i.test(title) ||
+    /^(?:【[^】]*】|\[\s*[^\]]*\s*\])?\s*不出/.test(title);
+
   return {
     title,
     isTradeBoard,
     isSellIntent,
     isBuyIntent,
+    isClosedTrade,
   };
 }

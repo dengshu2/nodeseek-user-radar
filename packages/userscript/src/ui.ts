@@ -203,6 +203,8 @@ export function injectStyles(): void {
       z-index: 99999;
       width: 344px;
       max-width: calc(100vw - 24px);
+      max-height: calc(100vh - 24px);
+      overflow-y: auto;
       padding: 14px 16px;
       border-radius: 10px;
       background: #ffffff;
@@ -272,18 +274,23 @@ function formatCompactNum(n: number): string {
 }
 
 function formatTradeLine(l2: RssUserRecord): string {
-  const pct = l2.a180 ? Math.round((l2.t180 / l2.a180) * 100) : 0;
-  if (l2.t180 === 0) return `近 180 天交易帖 0`;
-  if (l2.s180 === 0 && l2.b180 === 0) {
-    return `近 180 天交易帖 ${l2.t180}（占同期 ${pct}%）`;
+  const t180 = Number(l2.t180 || 0);
+  const s180 = Number(l2.s180 || 0);
+  const b180 = Number(l2.b180 || 0);
+  const a180 = Number(l2.a180 || 0);
+  const pct = a180 ? Math.round((t180 / a180) * 100) : 0;
+  if (t180 === 0) return `近 180 天交易帖 0`;
+  if (s180 === 0 && b180 === 0) {
+    return `近 180 天交易帖 ${t180}（占同期 ${pct}%）`;
   }
-  return `近 180 天交易帖 ${l2.t180}（出 ${l2.s180} / 收 ${l2.b180}，占同期 ${pct}%）`;
+  return `近 180 天交易帖 ${t180}（出 ${s180} / 收 ${b180}，占同期 ${pct}%）`;
 }
 
 function tradeDirText(dir?: 'sell' | 'buy' | 'both'): string {
-  if (dir === 'sell') return '偏出';
-  if (dir === 'buy') return '偏收';
-  return '双边';
+  if (dir === 'sell') return '·偏出';
+  if (dir === 'buy') return '·偏收';
+  if (dir === 'both') return '·双边';
+  return '';
 }
 
 interface PillSpec {
@@ -293,33 +300,29 @@ interface PillSpec {
 
 function collectPills(l1: L1Analysis | null, l2: RssUserRecord | null): PillSpec[] {
   const pills: PillSpec[] = [];
-  const hasExpose = Boolean(l2?.exp && l2.exp.length > 0);
+  const isAdmin = Boolean(l1?.isAdmin);
+  const hasExpose = !isAdmin && Boolean(l2?.exp && l2.exp.length > 0);
 
-  // 1. 曝光板提及（最高优先级，中性措辞）
+  // 1. 曝光板提及（最高优先级，中性措辞；管理员自动豁免）
   if (hasExpose) {
     pills.push({ text: `曝光提及(${l2!.exp!.length})`, tone: 'high' });
   }
 
-  // 2. L1 成长较快
+  // 2. L1 成长较快（管理员与注册满 240 天老号已豁免）
   if (l1 && l1.severity === 'high') {
     pills.push({ text: '成长较快', tone: 'high' });
   } else if (l1 && l1.severity === 'medium') {
     pills.push({ text: '成长偏快', tone: 'medium' });
   }
 
-  // 3. L2 长期静默后活跃
-  if (l2?.tags.includes('dormant_revival')) {
-    pills.push({ text: `静默${l2.gap}天后活跃`, tone: 'medium' });
-  }
-
-  // 4. 官方推广 / 交易高频（中性画像）
+  // 3. 官方推广 / 交易高频（中性画像）
   if (l2?.tags.includes('official_promo')) {
     pills.push({ text: '官方推广', tone: 'info' });
   } else if (l2?.tags.includes('high_freq_trade')) {
-    pills.push({ text: `交易高频·${tradeDirText(l2.tdir)}`, tone: 'info' });
+    pills.push({ text: `交易高频${tradeDirText(l2.tdir)}`, tone: 'info' });
   }
 
-  // 5. 正向标签（若有曝光板提及，不展示“长期活跃”免产生安全误导）
+  // 4. 正向标签（若有曝光板提及，不展示“长期活跃”免产生安全误导）
   if (l2?.tags.includes('content_creator')) {
     pills.push({ text: '测评/技术', tone: 'positive' });
   }
@@ -345,6 +348,9 @@ document.addEventListener('click', (e) => {
   if (activePopover && !activePopover.contains(e.target as Node)) {
     closePopover();
   }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && activePopover) closePopover();
 });
 
 function openDetailPopover(
@@ -385,17 +391,24 @@ function openDetailPopover(
   }
 
   if (l2) {
+    const tp = Number(l2.tp || 0);
+    const am = Number(l2.am || 0);
+    const rv = Number(l2.rv || 0);
+    const tc = Number(l2.tc || 0);
+    const gw = Number(l2.gw || 0);
+    const gap = Number(l2.gap || 0);
+    const p30 = Number(l2.p30 || 0);
     const rssLines: string[] = [
       `<div><strong>公开 RSS 归档（2026-02-05 起）</strong></div>`,
-      `<div>归档公开帖 ${l2.tp} · 活跃 ${l2.am} 个月 · 测评 ${l2.rv} / 技术 ${l2.tc} / 福利 ${l2.gw}</div>`,
+      `<div>归档公开帖 ${tp} · 活跃 ${am} 个月 · 测评 ${rv} / 技术 ${tc} / 福利 ${gw}</div>`,
       `<div>${formatTradeLine(l2)}</div>`,
     ];
-    if (l2.tags.includes('dormant_revival')) {
+    if (gap >= 90 && p30 > 0) {
       rssLines.push(
-        `<div>此前 ${l2.gap} 天无公开主题帖，近 30 天新增 ${l2.p30} 帖（含交易 ${l2.tr30} 帖；注：RSS 不含回帖）</div>`
+        `<div style="opacity:.78;">近 30 天发帖前静默 ${gap} 天，近 30 天新增 ${p30} 帖（不含权限帖与回帖）</div>`
       );
     }
-    if (l2.exp && l2.exp.length > 0) {
+    if (!l1?.isAdmin && l2.exp && l2.exp.length > 0) {
       const links = l2.exp
         .map(
           (item) =>
@@ -542,11 +555,12 @@ export function renderOpBanners(
     insertBeforeContent(bar);
   }
 
-  // B. 客观提示横幅（曝光板提及；出售帖的成长较快 / 静默复出提醒；收购帖不弹冗余横幅）
+  // B. 客观提示横幅（仅限交易区/出售帖，避免在日常/技术区给误提及账号刷屏；管理员与已结单/收购帖不弹冗余横幅）
   const alerts: string[] = [];
   let tone: 'high' | 'medium' | 'info' = 'info';
+  const isTradeContext = postCtx.isTradeBoard || postCtx.isSellIntent;
 
-  if (l2?.exp && l2.exp.length > 0) {
+  if (isTradeContext && !l1?.isAdmin && l2?.exp && l2.exp.length > 0) {
     tone = 'high';
     const links = l2.exp
       .slice(0, 2)
@@ -556,21 +570,17 @@ export function renderOpBanners(
       )
       .join(' ｜ ');
     alerts.push(
-      `<strong>曝光板有提及（${l2.exp.length} 帖）</strong>：${links}（含纠纷、澄清或误提及，请点击原帖自行核实）`
+      `<strong>曝光板有提及（近 365 天，展示 ${l2.exp.length} 帖）</strong>：${links}（含纠纷、澄清或误提及，请点击原帖自行核实）`
     );
   }
 
-  const isFast = l1 && l1.severity !== 'normal';
-  const isRevival = Boolean(l2?.tags.includes('dormant_revival'));
+  const isFast = l1 && !l1.isAdmin && l1.severity !== 'normal';
 
-  if ((isFast || isRevival) && !postCtx.isBuyIntent && (postCtx.isTradeBoard || postCtx.isSellIntent)) {
-    if (l1?.severity === 'high') tone = 'high';
+  if (isTradeContext && isFast && !postCtx.isBuyIntent && !postCtx.isClosedTrade) {
+    if (l1.severity === 'high') tone = 'high';
     else if (tone !== 'high') tone = 'medium';
-    const detailParts: string[] = [];
-    if (isFast && l1) detailParts.push(`Lv.${l1.rank} / 注册 ${l1.joinDays} 天 / 日均净增 ${l1.netCoinPerDay.toFixed(1)} 鸡腿`);
-    if (isRevival && l2) detailParts.push(`此前 ${l2.gap} 天无公开主题帖，近 30 天新增 ${l2.p30} 帖`);
     alerts.push(
-      `<strong>交易辅助提醒</strong>：${detailParts.join('；')}。建议点进主页核查历史发帖，大额交易优先走官方认证中介。`
+      `<strong>交易辅助提醒</strong>：Lv.${l1.rank} / 注册 ${l1.joinDays} 天 / 日均净增 ${l1.netCoinPerDay.toFixed(1)} 鸡腿。建议点进主页核查历史发帖，大额交易优先走官方认证中介。`
     );
   }
 

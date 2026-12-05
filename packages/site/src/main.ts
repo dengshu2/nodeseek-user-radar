@@ -45,7 +45,6 @@ const TAG_DISPLAY: Record<string, { label: string; cls: string }> = {
   giveaway_sharer: { label: '🎁 福利分享', cls: 'tag-pos' },
   official_promo: { label: '🏢 官方推广账号', cls: 'tag-info' },
   high_freq_trade: { label: '🔁 交易高频', cls: 'tag-info' },
-  dormant_revival: { label: '🔄 长期静默后活跃', cls: 'tag-warn' },
   expose_mentioned: { label: '📌 曝光板有提及', cls: 'tag-high' },
 };
 
@@ -81,7 +80,7 @@ async function loadMeta(): Promise<void> {
       { label: '覆盖发帖作者', value: meta.total_authors.toLocaleString() },
       { label: '归档时间范围', value: `${meta.archive_start} ~ ${meta.archive_end.slice(0, 10)}` },
       { label: '交易高频（180天）', value: (meta.tag_counts.high_freq_trade ?? 0).toLocaleString() },
-      { label: '长期静默后活跃', value: (meta.tag_counts.dormant_revival ?? 0).toLocaleString() },
+      { label: '测评/技术活跃', value: (meta.tag_counts.content_creator ?? 0).toLocaleString() },
       { label: '曝光板有提及', value: (meta.tag_counts.expose_mentioned ?? 0).toLocaleString() },
     ];
 
@@ -95,7 +94,7 @@ async function loadMeta(): Promise<void> {
     footnote.textContent = `${meta.is_demo ? '[演示快照] ' : ''}数据来源：${meta.source} ｜ 生成时间：${meta.generated_at} ｜ 静态分片数：${meta.shard_count}`;
   } catch {
     grid.innerHTML =
-      '<div class="stat-item"><span class="stat-label">尚未生成静态数据</span><span class="stat-value">请运行 pipeline:export</span></div>';
+      '<div class="stat-item"><span class="stat-label">统计数据暂时不可用</span><span class="stat-value">请稍后刷新重试</span></div>';
   }
 }
 
@@ -158,20 +157,35 @@ form.addEventListener('submit', async (ev) => {
             .join('')}</div>`
         : '';
 
-    const pct180 = rec.a180 ? Math.round((rec.t180 / rec.a180) * 100) : 0;
+    const tp = Number(rec.tp || 0);
+    const am = Number(rec.am || 0);
+    const tc = Number(rec.tc || 0);
+    const rv = Number(rec.rv || 0);
+    const gw = Number(rec.gw || 0);
+    const t180 = Number(rec.t180 || 0);
+    const s180 = Number(rec.s180 || 0);
+    const b180 = Number(rec.b180 || 0);
+    const a180 = Number(rec.a180 || 0);
+    const p30 = Number(rec.p30 || 0);
+    const tr30 = Number(rec.tr30 || 0);
+    const gap = Number(rec.gap || 0);
+
+    const pct180 = a180 ? Math.round((t180 / a180) * 100) : 0;
     const tradeDetail =
-      rec.t180 === 0
+      t180 === 0
         ? `近 180 天交易帖：<strong>0</strong>`
-        : rec.s180 === 0 && rec.b180 === 0
-          ? `近 180 天交易帖：<strong>${rec.t180}</strong>（占同期 ${pct180}%）`
-          : `近 180 天交易帖：<strong>${rec.t180}</strong>（出 ${rec.s180} / 收 ${rec.b180}，占同期 ${pct180}%）`;
+        : s180 === 0 && b180 === 0
+          ? `近 180 天交易帖：<strong>${t180}</strong>（占同期 ${pct180}%）`
+          : `近 180 天交易帖：<strong>${t180}</strong>（出 ${s180} / 收 ${b180}，占同期 ${pct180}%）`;
+    const gapDetail =
+      gap >= 90 && p30 > 0 ? ` ｜ 近 30 天发帖前静默：<strong>${gap} 天</strong>` : '';
 
     resultBox.innerHTML = `
       <div style="font-size:15px;font-weight:700;margin-bottom:6px;">${escapeHtml(rec.u)} <span class="muted" style="font-weight:400;">(分片 ${shardId})</span></div>
       <div style="margin-bottom:8px;">${tagHtml}</div>
-      <div>归档公开帖（2026-02-05 起）：<strong>${rec.tp}</strong> ｜ 活跃跨度：<strong>${rec.am} 个月</strong> ｜ 技术 ${rec.tc} / 测评 ${rec.rv} / 福利 ${rec.gw}</div>
+      <div>归档公开帖（2026-02-05 起）：<strong>${tp}</strong> ｜ 活跃跨度：<strong>${am} 个月</strong> ｜ 技术 ${tc} / 测评 ${rv} / 福利 ${gw}</div>
       <div>${tradeDetail}</div>
-      <div>近 30 天公开帖：<strong>${rec.p30}</strong>（交易 ${rec.tr30}）｜ 此前最长静默间隔：<strong>${rec.gap} 天</strong></div>
+      <div>近 30 天公开帖：<strong>${p30}</strong>（交易 ${tr30}）${gapDetail}</div>
       ${reviewHtml}
       ${exposeHtml}
       <div class="muted" style="margin-top:8px;">* 仅统计 2026-02-05 起进入公开 RSS 的主题帖（不含等级权限帖、私有帖与回帖），因此可能少于主页总发帖数，仅供参考。</div>
