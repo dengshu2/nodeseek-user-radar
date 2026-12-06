@@ -213,7 +213,7 @@ export class RadarDataClient {
       if (fromSession === undefined) return undefined;
     }
     const shard = this.shardCache.get(shardId);
-    return shard ? (shard[clean] ?? null) : null;
+    return shard && Object.prototype.hasOwnProperty.call(shard, clean) ? shard[clean] : null;
   }
 
   fetchL1(uid: string): Promise<L1UserInfo | null> {
@@ -297,7 +297,7 @@ export class RadarDataClient {
     const shardId = fnv1aShard(clean);
     const shard = await this.fetchShard(shardId);
     if (!shard) return null;
-    return shard[clean] ?? null;
+    return Object.prototype.hasOwnProperty.call(shard, clean) ? shard[clean] : null;
   }
 
   private fetchShard(shardId: string): Promise<Record<string, RssUserRecord> | null> {

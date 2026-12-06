@@ -108,7 +108,8 @@ form.addEventListener('submit', async (ev) => {
     const res = await fetch(`./data/shards/${shardId}.json`);
     if (!res.ok) throw new Error('shard not found');
     const shard = (await res.json()) as Record<string, RssUserRecord>;
-    const rec = shard[raw.toLowerCase()];
+    const key = raw.toLowerCase();
+    const rec = Object.prototype.hasOwnProperty.call(shard, key) ? shard[key] : undefined;
 
     if (!rec) {
       resultBox.innerHTML = `

@@ -309,7 +309,7 @@
         if (fromSession === void 0) return void 0;
       }
       const shard = this.shardCache.get(shardId);
-      return shard ? shard[clean] ?? null : null;
+      return shard && Object.prototype.hasOwnProperty.call(shard, clean) ? shard[clean] : null;
     }
     fetchL1(uid) {
       const cached = this.l1Cache.get(uid);
@@ -383,7 +383,7 @@
       const shardId = fnv1aShard(clean);
       const shard = await this.fetchShard(shardId);
       if (!shard) return null;
-      return shard[clean] ?? null;
+      return Object.prototype.hasOwnProperty.call(shard, clean) ? shard[clean] : null;
     }
     fetchShard(shardId) {
       if (this.shardCache.has(shardId)) {

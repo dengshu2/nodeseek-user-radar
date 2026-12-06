@@ -46,7 +46,8 @@ FORMAT JSONEachRow
 SQL_PROFILES = """
 WITH base AS (
   SELECT
-    author,
+    lower(trimBoth(author)) AS author_lc,
+    any(trimBoth(author)) AS author_name,
     count() AS total_posts,
     uniqExact(toYYYYMM(pub_date)) AS active_months,
     countIf(category IN ('tech', 'dev')) AS tech_posts,
@@ -60,10 +61,6 @@ WITH base AS (
       ),
       0
     ) AS creator_span_days,
-    countIf(
-      match(title, '抽奖|送鸡|免费送|抽个|抽一台|送出')
-      AND NOT match(title, '^(?:【[^】]*】|\\[[^\\]]*\\])?\\s*求')
-    ) AS giveaway_posts,
     countIf(pub_date >= now() - INTERVAL 180 DAY) AS total_180d,
     countIf(pub_date >= now() - INTERVAL 180 DAY AND category = 'trade') AS trade_180d,
     countIf(
@@ -88,33 +85,29 @@ WITH base AS (
     countIf(pub_date >= now() - INTERVAL 30 DAY AND category = 'trade') AS trade_30d,
     countIf(pub_date < now() - INTERVAL 30 DAY) AS posts_before_30d,
     maxIf(pub_date, pub_date < now() - INTERVAL 30 DAY) AS last_before_30d,
-    minIf(pub_date, pub_date >= now() - INTERVAL 30 DAY) AS first_in_30d
-  FROM nodeseek.posts
-  WHERE author != ''
-  GROUP BY author
-),
-recent_reviews AS (
-  SELECT
-    author,
+    minIf(pub_date, pub_date >= now() - INTERVAL 30 DAY) AS first_in_30d,
     arraySlice(
-      arraySort(x -> -x.1, groupArray((post_id, leftUTF8(title, 48), toString(toDate(pub_date))))),
+      arraySort(
+        x -> -x.1,
+        groupArrayIf(
+          (post_id, leftUTF8(title, 48), toString(toDate(pub_date))),
+          category = 'review' AND pub_date >= now() - INTERVAL 30 DAY
+        )
+      ),
       1,
       2
     ) AS reviews_30d
   FROM nodeseek.posts
-  WHERE category = 'review'
-    AND pub_date >= now() - INTERVAL 30 DAY
-    AND author != ''
-  GROUP BY author
+  WHERE trimBoth(author) != ''
+  GROUP BY lower(trimBoth(author))
 )
 SELECT
-  b.author AS author,
+  b.author_name AS author,
   b.total_posts AS total_posts,
   b.active_months AS active_months,
   b.tech_posts AS tech_posts,
   b.review_posts AS review_posts,
   b.creator_span_days AS creator_span_days,
-  b.giveaway_posts AS giveaway_posts,
   b.total_180d AS total_180d,
   b.trade_180d AS trade_180d,
   b.buy_180d AS buy_180d,
@@ -127,9 +120,8 @@ SELECT
     dateDiff('day', b.last_before_30d, b.first_in_30d),
     0
   ) AS gap_days,
-  ifNull(r.reviews_30d, []) AS reviews_30d
+  b.reviews_30d AS reviews_30d
 FROM base b
-LEFT JOIN recent_reviews r ON b.author = r.author
 FORMAT JSONEachRow
 """
 
@@ -145,7 +137,7 @@ raw AS (
     toString(toDate(pub_date)) AS pub_day,
     arrayDistinct(
       extractAll(
-        replaceRegexpAll(concat(' ', title, ' ', description), '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+', ' '),
+        replaceRegexpAll(concat(' ', title, ' ', description), '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}', ' '),
         '@([A-Za-z0-9_\\-\\x{4e00}-\\x{9fff}]{2,24})'
       )
     ) AS mentions
@@ -213,7 +205,6 @@ def build_compact_record(
     tech_posts = int(row["tech_posts"])
     review_posts = int(row["review_posts"])
     creator_span_days = int(row.get("creator_span_days", 0))
-    giveaway_posts = int(row["giveaway_posts"])
     total_180d = int(row["total_180d"])
     trade_180d = int(row["trade_180d"])
     buy_180d = int(row["buy_180d"])
@@ -281,6 +272,8 @@ def build_compact_record(
     }
     if trade_dir:
         record["tdir"] = trade_dir
+    if recent_reviews:
+        record["rr"] = recent_reviews
     if exposes:
         record["exp"] = exposes
 
@@ -312,6 +305,8 @@ def export_shards(
     for row in profile_rows:
         author, record, tags = build_compact_record(row, expose_map)
         key = author.lower()
+        if not key:
+            continue
         shard_id = fnv1a_shard(author)
         shards[shard_id][key] = record
         for t in tags:
